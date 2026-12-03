@@ -2,10 +2,8 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertTriangle,
   ArrowLeft,
   ArrowRight,
-  CheckCircle2,
   Clock,
   FileEdit,
   Flag,
@@ -19,6 +17,7 @@ import {
 import { QuestionReader } from './QuestionReader';
 import { PenCanvas } from './PenCanvas';
 import { EssayModule } from './EssayModule';
+import { Button, ConfirmDialog, SegmentedTabs } from './ui';
 import {
   calculateRemainingSeconds,
   formatDurationClock,
@@ -265,6 +264,18 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
     [attempt.answers, examQuestions, resolutionsById]
   );
 
+  // Escape key dismissal for Answer Sheet modal
+  useEffect(() => {
+    if (!showAnswerSheetModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowAnswerSheetModal(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showAnswerSheetModal]);
+
   // Completed / Expired Result Screen
   if (isCompleted) {
     const summary = liveSummary;
@@ -274,42 +285,42 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
     if (reviewedQuestion && reviewQuestionIndex !== null) {
       return (
         <div className="mx-auto max-w-5xl space-y-5 pb-12">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#151B23] px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3">
             <div className="flex items-center gap-2.5">
-              <button
-                type="button"
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={() => setReviewQuestionIndex(null)}
-                className="min-h-[42px] px-3.5 rounded-xl border border-neutral-200 dark:border-neutral-700 text-xs font-medium text-neutral-800 dark:text-neutral-100 hover:bg-neutral-50 dark:hover:bg-neutral-800 flex items-center gap-1.5"
               >
                 <ArrowLeft className="w-4 h-4" />
                 <span>Voltar ao resumo do simulado</span>
-              </button>
-              <span className="text-xs font-mono tabular-nums text-neutral-500">
+              </Button>
+              <span className="text-xs font-mono tabular-nums text-[var(--text-muted)]">
                 Revisando {reviewQuestionIndex + 1}/{examQuestions.length}
               </span>
             </div>
 
             <div className="flex items-center gap-2">
-              <button
-                type="button"
+              <Button
+                variant="outline"
+                size="sm"
                 disabled={reviewQuestionIndex <= 0}
                 onClick={() => setReviewQuestionIndex((i) => Math.max(0, (i ?? 0) - 1))}
-                className="min-h-[42px] px-3 rounded-xl border border-neutral-200 dark:border-neutral-700 text-xs font-medium disabled:opacity-35"
               >
                 Anterior
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
                 disabled={reviewQuestionIndex >= examQuestions.length - 1}
                 onClick={() =>
                   setReviewQuestionIndex((i) =>
                     Math.min(examQuestions.length - 1, (i ?? 0) + 1)
                   )
                 }
-                className="min-h-[42px] px-3 rounded-xl bg-neutral-900 dark:bg-blue-600 text-white text-xs font-medium disabled:opacity-35"
               >
                 Próxima
-              </button>
+              </Button>
             </div>
           </div>
 
@@ -345,10 +356,10 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
 
     return (
       <div className="mx-auto max-w-5xl space-y-6 pb-12">
-        <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#151B23] p-6 sm:p-8 space-y-6">
-          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-neutral-100 dark:border-neutral-800 pb-5">
+        <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-8 space-y-6">
+          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border-hairline)] pb-5">
             <div>
-              <p className="text-xs font-medium text-blue-700 dark:text-blue-400">
+              <p className="text-xs font-medium text-[var(--accent-text)]">
                 {attempt.status === 'expired'
                   ? 'Finalizado automaticamente ao término do tempo'
                   : 'Simulado concluído'}
@@ -356,72 +367,68 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
                 {attempt.mode === 'real' ? 'Modo Realista' : 'Modo Treino'}
                 {attempt.selectedLanguage ? ` · ${attempt.selectedLanguage}` : ''}
               </p>
-              <h1 className="font-display text-2xl font-semibold text-neutral-900 dark:text-neutral-50 mt-1">
+              <h1 className="font-display text-2xl font-semibold text-[var(--text-primary)] mt-1">
                 {exam.name}
               </h1>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
               {examQuestions.length > 0 && (
-                <button
-                  type="button"
+                <Button
+                  variant="primary"
+                  size="md"
                   onClick={() => setReviewQuestionIndex(0)}
-                  className="min-h-[44px] px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium whitespace-nowrap"
                 >
                   Revisar questões e resoluções
-                </button>
+                </Button>
               )}
-              <button
-                type="button"
-                onClick={onExitRunner}
-                className="min-h-[44px] px-4 py-2 rounded-xl border border-neutral-200 dark:border-neutral-700 text-sm font-medium text-neutral-800 dark:text-neutral-100 hover:bg-neutral-50 dark:hover:bg-neutral-800 whitespace-nowrap"
-              >
+              <Button variant="outline" size="md" onClick={onExitRunner}>
                 Voltar aos simulados
-              </button>
+              </Button>
             </div>
           </div>
 
           {!isAllPending && (
-            <div className="rounded-xl border border-neutral-200/80 dark:border-neutral-800 bg-neutral-50/70 dark:bg-[#11161D] px-4 py-3 text-xs text-neutral-600 dark:text-neutral-300 flex flex-wrap items-center gap-x-4 gap-y-1">
-              <span className="font-medium text-neutral-800 dark:text-neutral-200">
+            <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)]/60 px-4 py-3 text-xs text-[var(--text-secondary)] flex flex-wrap items-center gap-x-4 gap-y-1 tabular-nums">
+              <span className="font-semibold text-[var(--text-primary)]">
                 Base da correção:
               </span>
               <span>Oficial / preliminar: {summary.officialGradedCount}</span>
-              <span>·</span>
-              <span>Resolução independente verificada: {summary.independentGradedCount}</span>
+              <span aria-hidden="true">·</span>
+              <span>Resolução independente revisada: {summary.independentGradedCount}</span>
               {summary.pendingKeyCount > 0 && (
                 <>
-                  <span>·</span>
+                  <span aria-hidden="true">·</span>
                   <span>Em verificação: {summary.pendingKeyCount}</span>
                 </>
               )}
             </div>
           )}
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-            <div className="rounded-xl bg-neutral-50 dark:bg-[#11161D] p-4 border border-neutral-200/70 dark:border-neutral-800">
-              <p className="text-xs text-neutral-500">Pontuação</p>
-              <p className="mt-1 font-mono text-2xl font-semibold text-neutral-900 dark:text-neutral-50 tabular-nums">
+          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)]/40 grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-hairline)]">
+            <div className="p-4 border-r sm:border-r-0 border-[var(--border-hairline)]">
+              <p className="text-xs text-[var(--text-muted)]">Pontuação</p>
+              <p className="mt-1 font-mono text-2xl font-semibold text-[var(--text-primary)] tabular-nums">
                 {isAllPending
                   ? 'Pendente'
                   : `${summary.correctCount}/${summary.gradedCount}`}
               </p>
             </div>
-            <div className="rounded-xl bg-neutral-50 dark:bg-[#11161D] p-4 border border-neutral-200/70 dark:border-neutral-800">
-              <p className="text-xs text-neutral-500">Aproveitamento</p>
-              <p className="mt-1 font-mono text-2xl font-semibold text-blue-700 dark:text-blue-400 tabular-nums">
+            <div className="p-4">
+              <p className="text-xs text-[var(--text-muted)]">Aproveitamento</p>
+              <p className="mt-1 font-mono text-2xl font-semibold text-[var(--accent-text)] tabular-nums">
                 {isAllPending ? '—' : `${summary.accuracyPercent}%`}
               </p>
             </div>
-            <div className="rounded-xl bg-neutral-50 dark:bg-[#11161D] p-4 border border-neutral-200/70 dark:border-neutral-800">
-              <p className="text-xs text-neutral-500">Respondidas</p>
-              <p className="mt-1 font-mono text-2xl font-semibold text-neutral-900 dark:text-neutral-50 tabular-nums">
+            <div className="p-4 border-r sm:border-r-0 border-[var(--border-hairline)]">
+              <p className="text-xs text-[var(--text-muted)]">Respondidas</p>
+              <p className="mt-1 font-mono text-2xl font-semibold text-[var(--text-primary)] tabular-nums">
                 {summary.answeredCount}/{summary.totalQuestions}
               </p>
             </div>
-            <div className="rounded-xl bg-neutral-50 dark:bg-[#11161D] p-4 border border-neutral-200/70 dark:border-neutral-800">
-              <p className="text-xs text-neutral-500">Tempo decorrido</p>
-              <p className="mt-1 font-mono text-2xl font-semibold text-neutral-900 dark:text-neutral-50 tabular-nums">
+            <div className="p-4">
+              <p className="text-xs text-[var(--text-muted)]">Tempo decorrido</p>
+              <p className="mt-1 font-mono text-2xl font-semibold text-[var(--text-primary)] tabular-nums">
                 {formatStudyTimeHuman(attempt.elapsedSeconds)}
               </p>
             </div>
@@ -430,13 +437,15 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
           {/* Subject Breakdown */}
           {summary && summary.bySubject.length > 0 && (
             <div className="space-y-3">
-              <h2 className="font-display text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-                {isAllPending ? 'Resumo de preenchimento por disciplina' : 'Desempenho por disciplina'}
+              <h2 className="font-display text-sm font-semibold text-[var(--text-primary)]">
+                {isAllPending
+                  ? 'Resumo de preenchimento por disciplina'
+                  : 'Desempenho por disciplina'}
               </h2>
-              <div className="overflow-x-auto rounded-xl border border-neutral-200 dark:border-neutral-800">
+              <div className="overflow-x-auto rounded-xl border border-[var(--border-hairline)]">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="bg-neutral-50 dark:bg-[#11161D] text-xs text-neutral-500">
+                    <tr className="bg-[var(--bg-surface-alt)] text-xs text-[var(--text-muted)] border-b border-[var(--border-hairline)]">
                       <th className="px-4 py-2.5 text-left font-medium">Disciplina</th>
                       <th className="px-4 py-2.5 text-right font-medium">
                         {isAllPending ? 'Respondidas' : 'Acertos'}
@@ -445,21 +454,21 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
                       <th className="px-4 py-2.5 text-right font-medium">Taxa</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
+                  <tbody className="divide-y divide-[var(--border-hairline)]">
                     {summary.bySubject.map((row) => {
                       const subjPending = (row.pendingKeyCount ?? 0) === row.total;
                       return (
-                        <tr key={row.subject}>
-                          <td className="px-4 py-2.5 font-medium text-neutral-800 dark:text-neutral-200">
+                        <tr key={row.subject} className="hover:bg-[var(--bg-surface-alt)]/40">
+                          <td className="px-4 py-2.5 font-medium text-[var(--text-primary)]">
                             {row.subject}
                           </td>
-                          <td className="px-4 py-2.5 text-right font-mono tabular-nums">
+                          <td className="px-4 py-2.5 text-right font-mono tabular-nums text-[var(--text-primary)]">
                             {subjPending ? row.answered : row.correct}
                           </td>
-                          <td className="px-4 py-2.5 text-right font-mono tabular-nums text-neutral-500">
+                          <td className="px-4 py-2.5 text-right font-mono tabular-nums text-[var(--text-muted)]">
                             {row.total}
                           </td>
-                          <td className="px-4 py-2.5 text-right font-mono tabular-nums font-medium">
+                          <td className="px-4 py-2.5 text-right font-mono tabular-nums font-medium text-[var(--text-primary)]">
                             {subjPending ? 'Pendente' : `${row.accuracyPercent}%`}
                           </td>
                         </tr>
@@ -474,10 +483,10 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
           {/* Gabarito Detalhado (clique para revisar questão e resolução) */}
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-display text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+              <h2 className="font-display text-sm font-semibold text-[var(--text-primary)]">
                 Conferência do cartão de respostas
               </h2>
-              <span className="text-xs text-neutral-500">
+              <span className="text-xs text-[var(--text-muted)]">
                 Clique em qualquer questão para abrir o gabarito comentado e macetes
               </span>
             </div>
@@ -501,17 +510,17 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
                     key={q.id}
                     type="button"
                     onClick={() => setReviewQuestionIndex(idx)}
-                    className="rounded-xl border border-neutral-200 dark:border-neutral-800 p-3 flex items-center justify-between text-left text-xs hover:border-blue-500 dark:hover:border-blue-500 transition-colors"
+                    className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3 flex items-center justify-between text-left text-xs hover:border-[var(--accent)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
                   >
                     <div className="min-w-0">
-                      <p className="font-mono font-semibold text-neutral-900 dark:text-neutral-100">
+                      <p className="font-mono font-semibold text-[var(--text-primary)] tabular-nums">
                         Q{String(q.originalNumber).padStart(2, '0')} · {q.classification.subject}
                       </p>
-                      <p className="text-neutral-500 mt-0.5 tabular-nums">
+                      <p className="text-[var(--text-muted)] mt-0.5 tabular-nums">
                         Sua: {chosen ?? '—'} · Gabarito: {keyText}
                       </p>
                       {hasStructuredResolution && (
-                        <p className="text-[11px] font-medium text-blue-700 dark:text-blue-400 mt-0.5">
+                        <p className="text-[11px] font-medium text-[var(--accent-text)] mt-0.5">
                           Revisar resolução →
                         </p>
                       )}
@@ -519,14 +528,14 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
                     <span
                       className={`font-medium shrink-0 ${
                         probe.wasAnnulled
-                          ? 'text-amber-600 dark:text-amber-400'
+                          ? 'text-[var(--warning)]'
                           : !chosen
-                            ? 'text-neutral-400'
+                            ? 'text-[var(--text-muted)]'
                             : !hasKey
-                              ? 'text-blue-600 dark:text-blue-400'
+                              ? 'text-[var(--accent-text)]'
                               : isRight
-                                ? 'text-emerald-600 dark:text-emerald-400'
-                                : 'text-rose-600 dark:text-rose-400'
+                                ? 'text-[var(--success)]'
+                                : 'text-[var(--error)]'
                       }`}
                     >
                       {probe.wasAnnulled
@@ -549,24 +558,46 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
     );
   }
 
+  const workspaceTabItems: Array<{
+    value: RunnerTab;
+    label: string;
+    icon?: React.ReactNode;
+  }> = [
+    { value: 'questoes', label: 'Questões' },
+    ...(exam.hasEssay
+      ? [
+          {
+            value: 'redacao' as RunnerTab,
+            label: 'Redação',
+            icon: <FileEdit className="w-3.5 h-3.5" />,
+          },
+        ]
+      : []),
+    {
+      value: 'rascunho-geral',
+      label: 'Rascunho geral',
+      icon: <PenLine className="w-3.5 h-3.5" />,
+    },
+  ];
+
   return (
     <div className="min-h-[calc(100dvh-5rem)] flex flex-col gap-4 pb-12">
-      {/* Sticky Exam Top Bar (Distraction-Free, clear of global Fullscreen bar) */}
-      <header className="sticky top-[calc(52px+env(safe-area-inset-top)+0.25rem)] md:top-[calc(48px+env(safe-area-inset-top)+0.5rem)] z-20 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white/95 dark:bg-[#151B23]/95 backdrop-blur-md px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      {/* Sticky Exam Top Bar (aligned below global 52px header) */}
+      <header className="sticky top-[calc(50px+env(safe-area-inset-top)+0.25rem)] md:top-[calc(52px+env(safe-area-inset-top)+0.5rem)] z-20 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 backdrop-blur-md px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             onClick={onExitRunner}
             aria-label="Sair temporariamente da tela do simulado"
-            className="min-h-[42px] min-w-[42px] rounded-xl border border-neutral-200 dark:border-neutral-700 flex items-center justify-center text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 shrink-0"
+            className="min-h-[38px] min-w-[38px] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] flex items-center justify-center text-[var(--text-secondary)] hover:bg-[var(--bg-surface-alt)] hover:text-[var(--text-primary)] transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
           <div className="min-w-0">
-            <p className="text-sm font-semibold text-neutral-900 dark:text-neutral-50 truncate">
+            <p className="text-sm font-semibold text-[var(--text-primary)] truncate">
               {exam.shortName}
             </p>
-            <p className="text-xs text-neutral-500 dark:text-neutral-400 tabular-nums">
+            <p className="text-xs text-[var(--text-muted)] tabular-nums">
               {attempt.mode === 'real' ? 'Modo Realista' : 'Modo Treino'}
               {attempt.selectedLanguage ? ` · ${attempt.selectedLanguage}` : ''} ·{' '}
               {answeredCount}/{examQuestions.length} respondidas
@@ -575,57 +606,25 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
         </div>
 
         {/* Workspace Mode Tabs */}
-        <div className="flex items-center gap-1 bg-neutral-100 dark:bg-[#10151C] p-1 rounded-xl">
-          <button
-            type="button"
-            onClick={() => setActiveTab('questoes')}
-            className={`min-h-[38px] px-3 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
-              activeTab === 'questoes'
-                ? 'bg-white dark:bg-[#1C232D] text-neutral-900 dark:text-neutral-100 shadow-sm'
-                : 'text-neutral-600 dark:text-neutral-400'
-            }`}
-          >
-            Questões
-          </button>
-          {exam.hasEssay && (
-            <button
-              type="button"
-              onClick={() => setActiveTab('redacao')}
-              className={`min-h-[38px] px-3 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap ${
-                activeTab === 'redacao'
-                  ? 'bg-white dark:bg-[#1C232D] text-neutral-900 dark:text-neutral-100 shadow-sm'
-                  : 'text-neutral-600 dark:text-neutral-400'
-              }`}
-            >
-              <FileEdit className="w-3.5 h-3.5" />
-              Redação
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setActiveTab('rascunho-geral')}
-            className={`min-h-[38px] px-3 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap ${
-              activeTab === 'rascunho-geral'
-                ? 'bg-white dark:bg-[#1C232D] text-neutral-900 dark:text-neutral-100 shadow-sm'
-                : 'text-neutral-600 dark:text-neutral-400'
-            }`}
-          >
-            <PenLine className="w-3.5 h-3.5" />
-            Rascunho geral
-          </button>
-        </div>
+        <SegmentedTabs<RunnerTab>
+          value={activeTab}
+          onChange={setActiveTab}
+          items={workspaceTabItems}
+          ariaLabel="Alternar área do simulado"
+          size="sm"
+        />
 
         {/* Timer & Answer Sheet / Finish */}
         <div className="flex items-center gap-2 shrink-0">
           <div
             data-testid="exam-timer"
-            className={`min-h-[42px] px-3.5 rounded-xl border flex items-center gap-2 font-mono text-sm font-semibold tabular-nums ${
+            className={`min-h-[38px] px-3 rounded-xl border flex items-center gap-2 font-mono text-sm font-semibold tabular-nums ${
               attempt.mode === 'real' && remainingSeconds <= 600
-                ? 'border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300'
-                : 'border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-[#11161D] text-neutral-900 dark:text-neutral-100'
+                ? 'border-[var(--error)]/45 bg-[var(--error-subtle)] text-[var(--error)]'
+                : 'border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] text-[var(--text-primary)]'
             }`}
           >
-            <Clock className="w-4 h-4 text-neutral-500" />
+            <Clock className="w-3.5 h-3.5 text-[var(--text-muted)]" />
             <span>
               {attempt.mode === 'real'
                 ? formatDurationClock(remainingSeconds)
@@ -638,29 +637,31 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
               type="button"
               onClick={() => setTreinoPaused((p) => !p)}
               aria-label={treinoPaused ? 'Retomar cronômetro treino' : 'Pausar cronômetro treino'}
-              className="min-h-[42px] min-w-[42px] rounded-xl border border-neutral-200 dark:border-neutral-700 flex items-center justify-center text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              className="min-h-[38px] min-w-[38px] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] flex items-center justify-center text-[var(--text-secondary)] hover:bg-[var(--bg-surface-alt)] hover:text-[var(--text-primary)] transition-colors"
             >
               {treinoPaused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
             </button>
           )}
 
-          <button
-            type="button"
+          <Button
+            variant="outline"
+            size="sm"
             onClick={() => setShowAnswerSheetModal(true)}
-            className="min-h-[42px] px-3.5 rounded-xl border border-neutral-200 dark:border-neutral-700 text-xs font-medium text-neutral-800 dark:text-neutral-100 hover:bg-neutral-100 dark:hover:bg-neutral-800 flex items-center gap-1.5 whitespace-nowrap"
+            className="min-h-[38px]"
           >
-            <Grid className="w-4 h-4" />
+            <Grid className="w-4 h-4 text-[var(--text-muted)]" />
             <span className="hidden sm:inline">Cartão</span>
-          </button>
+          </Button>
 
-          <button
-            type="button"
+          <Button
+            variant="primary"
+            size="sm"
             onClick={() => setShowConfirmFinish(true)}
-            className="min-h-[42px] px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium flex items-center gap-1.5 whitespace-nowrap"
+            className="min-h-[38px]"
           >
             <Send className="w-3.5 h-3.5" />
-            Finalizar
-          </button>
+            <span>Finalizar</span>
+          </Button>
         </div>
       </header>
 
@@ -668,12 +669,12 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
       {activeTab === 'questoes' && currentQuestion && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Tablet Landscape Question Grid Sidebar */}
-          <aside className="hidden lg:block lg:col-span-3 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#151B23] p-4 space-y-4 sticky top-[calc(48px+env(safe-area-inset-top)+8.75rem)] max-h-[calc(100dvh-48px-env(safe-area-inset-top)-9.5rem)] overflow-y-auto">
+          <aside className="hidden lg:block lg:col-span-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 space-y-4 sticky top-[calc(52px+env(safe-area-inset-top)+5.75rem)] max-h-[calc(100dvh-52px-env(safe-area-inset-top)-6.5rem)] overflow-y-auto">
             <div className="flex items-center justify-between">
-              <h2 className="text-xs font-semibold text-neutral-800 dark:text-neutral-200">
+              <h2 className="text-xs font-semibold text-[var(--text-primary)]">
                 Navegação rápida
               </h2>
-              <span className="text-xs font-mono tabular-nums text-neutral-500">
+              <span className="text-xs font-mono tabular-nums text-[var(--text-muted)]">
                 {currentIndex + 1}/{examQuestions.length}
               </span>
             </div>
@@ -689,26 +690,26 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
                     type="button"
                     onClick={() => void goToQuestion(idx)}
                     aria-label={`Ir para questão ${q.originalNumber}${isAnswered ? ', respondida' : ''}${isFlagged ? ', marcada para revisão' : ''}`}
-                    className={`relative min-h-[42px] rounded-xl font-mono text-xs font-semibold tabular-nums border transition-colors flex items-center justify-center ${
+                    className={`relative min-h-[40px] rounded-xl font-mono text-xs font-semibold tabular-nums border transition-colors flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
                       isCurrent
-                        ? 'border-blue-600 bg-blue-600 text-white'
+                        ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
                         : isAnswered
-                          ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300'
-                          : 'border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-800'
+                          ? 'border-[var(--success)]/40 bg-[var(--success-subtle)] text-[var(--success)]'
+                          : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-alt)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     {String(q.originalNumber).padStart(2, '0')}
                     {isFlagged && (
-                      <Flag className="w-2.5 h-2.5 text-amber-500 fill-amber-500 absolute top-1 right-1" />
+                      <Flag className="w-2.5 h-2.5 text-[var(--warning)] fill-[var(--warning)] absolute top-1 right-1" />
                     )}
                   </button>
                 );
               })}
             </div>
 
-            <div className="pt-3 border-t border-neutral-100 dark:border-neutral-800 space-y-1.5 text-[11px] text-neutral-500">
+            <div className="pt-3 border-t border-[var(--border-hairline)] space-y-1 text-[11px] text-[var(--text-muted)] tabular-nums">
               <p>Verde: respondida ({answeredCount})</p>
-              <p>Bandeira: marcada para revisão ({attempt.flaggedQuestionIds.length})</p>
+              <p>Bandeira: revisão ({attempt.flaggedQuestionIds.length})</p>
               <p>Neutra: em branco ({examQuestions.length - answeredCount})</p>
             </div>
           </aside>
@@ -716,21 +717,21 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
           {/* Active Question Area */}
           <div className="lg:col-span-9 space-y-4">
             {/* Portrait/Mobile Question Strip Trigger */}
-            <div className="lg:hidden flex items-center justify-between rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#151B23] px-4 py-2.5">
-              <span className="text-xs font-mono font-semibold tabular-nums text-neutral-800 dark:text-neutral-200">
+            <div className="lg:hidden flex items-center justify-between rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-2.5">
+              <span className="text-xs font-mono font-semibold tabular-nums text-[var(--text-primary)]">
                 Questão {currentIndex + 1} de {examQuestions.length}
               </span>
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="sm"
                 onClick={() => setShowNavDrawer((v) => !v)}
-                className="min-h-[38px] px-3 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-xs font-medium text-neutral-800 dark:text-neutral-100"
               >
                 {showNavDrawer ? 'Ocultar grade' : 'Ver todas as questões'}
-              </button>
+              </Button>
             </div>
 
             {showNavDrawer && (
-              <div className="lg:hidden rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#151B23] p-4 grid grid-cols-5 sm:grid-cols-8 gap-2">
+              <div className="lg:hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 grid grid-cols-5 sm:grid-cols-8 gap-2">
                 {examQuestions.map((q, idx) => {
                   const isCurrent = idx === currentIndex;
                   const isAnswered = Boolean(attempt.answers[q.id]);
@@ -740,17 +741,17 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
                       key={q.id}
                       type="button"
                       onClick={() => void goToQuestion(idx)}
-                      className={`relative min-h-[42px] rounded-xl font-mono text-xs font-semibold tabular-nums border flex items-center justify-center ${
+                      className={`relative min-h-[40px] rounded-xl font-mono text-xs font-semibold tabular-nums border flex items-center justify-center ${
                         isCurrent
-                          ? 'border-blue-600 bg-blue-600 text-white'
+                          ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
                           : isAnswered
-                            ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300'
-                            : 'border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300'
+                            ? 'border-[var(--success)]/40 bg-[var(--success-subtle)] text-[var(--success)]'
+                            : 'border-[var(--border-hairline)] text-[var(--text-secondary)]'
                       }`}
                     >
                       {String(q.originalNumber).padStart(2, '0')}
                       {isFlagged && (
-                        <Flag className="w-2.5 h-2.5 text-amber-500 fill-amber-500 absolute top-1 right-1" />
+                        <Flag className="w-2.5 h-2.5 text-[var(--warning)] fill-[var(--warning)] absolute top-1 right-1" />
                       )}
                     </button>
                   );
@@ -782,25 +783,25 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
 
             {/* Previous / Skip / Next Footer */}
             <div className="flex items-center justify-between gap-3 pt-2">
-              <button
-                type="button"
+              <Button
+                variant="outline"
+                size="md"
                 disabled={currentIndex === 0}
                 onClick={() => void goToQuestion(currentIndex - 1)}
-                className="min-h-[46px] px-4 py-2.5 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#151B23] text-sm font-medium text-neutral-800 dark:text-neutral-100 disabled:opacity-40 flex items-center gap-2"
               >
                 <ArrowLeft className="w-4 h-4" />
-                Anterior
-              </button>
+                <span>Anterior</span>
+              </Button>
 
-              <button
-                type="button"
+              <Button
+                variant="primary"
+                size="md"
                 disabled={currentIndex >= examQuestions.length - 1}
                 onClick={() => void goToQuestion(currentIndex + 1)}
-                className="min-h-[46px] px-5 py-2.5 rounded-xl bg-neutral-900 dark:bg-blue-600 text-white text-sm font-medium disabled:opacity-40 flex items-center gap-2"
               >
                 <span>{attempt.answers[currentQuestion.id] ? 'Próxima' : 'Pular / Próxima'}</span>
                 <ArrowRight className="w-4 h-4" />
-              </button>
+              </Button>
             </div>
           </div>
         </div>
@@ -839,18 +840,23 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
       {/* Answer Card Review Modal */}
       {showAnswerSheetModal && (
         <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Revisar cartão de respostas"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs p-4"
+          onClick={() => setShowAnswerSheetModal(false)}
         >
-          <div className="w-full max-w-2xl max-h-[85vh] flex flex-col rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#151B23] shadow-xl overflow-hidden">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-200 dark:border-neutral-800">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Revisar cartão de respostas"
+            style={{ boxShadow: 'var(--shadow-popover)' }}
+            className="w-full max-w-2xl max-h-[85vh] flex flex-col rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border-hairline)]">
               <div>
-                <h2 className="font-display text-base font-semibold text-neutral-900 dark:text-neutral-50">
+                <h2 className="font-display text-base font-semibold text-[var(--text-primary)]">
                   Cartão de Respostas
                 </h2>
-                <p className="text-xs text-neutral-500 mt-0.5 tabular-nums">
+                <p className="text-xs text-[var(--text-muted)] mt-0.5 tabular-nums">
                   {answeredCount} respondidas · {examQuestions.length - answeredCount} em branco ·{' '}
                   {attempt.flaggedQuestionIds.length} marcadas para revisão
                 </p>
@@ -859,7 +865,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
                 type="button"
                 onClick={() => setShowAnswerSheetModal(false)}
                 aria-label="Fechar cartão de respostas"
-                className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                className="min-h-[38px] min-w-[38px] rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:bg-[var(--bg-surface-alt)] hover:text-[var(--text-primary)]"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -876,23 +882,23 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
                     onClick={() => void goToQuestion(idx)}
                     className={`min-h-[54px] p-3 rounded-xl border text-left flex items-center justify-between transition-colors ${
                       chosen
-                        ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/30'
-                        : 'border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-800'
+                        ? 'border-[var(--success)]/45 bg-[var(--success-subtle)]'
+                        : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-alt)]'
                     }`}
                   >
-                    <div>
-                      <p className="font-mono text-xs font-semibold text-neutral-900 dark:text-neutral-100">
+                    <div className="min-w-0">
+                      <p className="font-mono text-xs font-semibold text-[var(--text-primary)] tabular-nums">
                         Q{String(q.originalNumber).padStart(2, '0')}
                       </p>
-                      <p className="text-[11px] text-neutral-500 truncate max-w-[90px]">
+                      <p className="text-[11px] text-[var(--text-muted)] truncate max-w-[90px]">
                         {q.classification.subject}
                       </p>
                     </div>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 shrink-0">
                       {flagged && (
-                        <Flag className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
+                        <Flag className="w-3.5 h-3.5 text-[var(--warning)] fill-[var(--warning)]" />
                       )}
-                      <span className="font-mono text-sm font-bold text-neutral-900 dark:text-neutral-100">
+                      <span className="font-mono text-sm font-bold text-[var(--text-primary)]">
                         {chosen ?? '—'}
                       </span>
                     </div>
@@ -901,72 +907,44 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
               })}
             </div>
 
-            <div className="px-6 py-4 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-end gap-3">
-              <button
-                type="button"
+            <div className="px-6 py-4 border-t border-[var(--border-hairline)] flex items-center justify-end gap-2.5">
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={() => setShowAnswerSheetModal(false)}
-                className="min-h-[42px] px-4 rounded-xl border border-neutral-200 dark:border-neutral-700 text-xs font-medium"
               >
                 Continuar prova
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
                 onClick={() => {
                   setShowAnswerSheetModal(false);
                   setShowConfirmFinish(true);
                 }}
-                className="min-h-[42px] px-4 rounded-xl bg-blue-600 text-white text-xs font-medium"
               >
                 Finalizar simulado
-              </button>
+              </Button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Early Finalization Confirmation Modal */}
-      {showConfirmFinish && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Confirmar finalização do simulado"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-        >
-          <div className="w-full max-w-md rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#151B23] p-6 shadow-xl space-y-4">
-            <div className="flex items-start gap-3">
-              <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-              <div className="space-y-1">
-                <h2 className="font-display text-base font-semibold text-neutral-900 dark:text-neutral-50">
-                  Finalizar simulado agora?
-                </h2>
-                <p className="text-sm text-neutral-600 dark:text-neutral-300 leading-relaxed">
-                  Você respondeu {answeredCount} de {examQuestions.length} questões.
-                  {examQuestions.length - answeredCount > 0 &&
-                    ` Ainda há ${examQuestions.length - answeredCount} em branco.`}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => setShowConfirmFinish(false)}
-                className="min-h-[44px] px-4 rounded-xl border border-neutral-200 dark:border-neutral-700 text-sm font-medium text-neutral-700 dark:text-neutral-200"
-              >
-                Voltar à prova
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleConfirmFinalize()}
-                className="min-h-[44px] px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium flex items-center gap-2"
-              >
-                <CheckCircle2 className="w-4 h-4" />
-                Confirmar entrega
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Early Finalization Confirmation Dialog */}
+      <ConfirmDialog
+        open={showConfirmFinish}
+        onClose={() => setShowConfirmFinish(false)}
+        onConfirm={handleConfirmFinalize}
+        tone="warning"
+        title="Finalizar simulado agora?"
+        description={`Você respondeu ${answeredCount} de ${examQuestions.length} questões.${
+          examQuestions.length - answeredCount > 0
+            ? ` Ainda há ${examQuestions.length - answeredCount} questões em branco.`
+            : ''
+        }`}
+        confirmLabel="Confirmar entrega"
+        cancelLabel="Voltar à prova"
+      />
     </div>
   );
 };

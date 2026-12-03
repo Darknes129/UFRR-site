@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   AlertCircle,
+  AlertTriangle,
   BookMarked,
   CheckCircle2,
   Database,
@@ -21,6 +22,15 @@ import {
 } from 'lucide-react';
 import { PenCanvas } from './PenCanvas';
 import { usePWA } from './PWAComponents';
+import { ResolutionCoveragePanel } from './ResolutionCoveragePanel';
+import {
+  Button,
+  Combobox,
+  ConfirmDialog,
+  EmptyState,
+  SegmentedTabs,
+  Select,
+} from './ui';
 import { validateImportPackage } from '@/lib/import-validator';
 import { useStudy } from '@/lib/study-store';
 import type {
@@ -31,7 +41,7 @@ import type {
 } from '@/lib/types';
 import type { BackupPayload } from '@/lib/db';
 
-type MyStudyTab = 'revisao' | 'anotacoes' | 'cadernos' | 'dados';
+type MyStudyTab = 'revisao' | 'anotacoes' | 'cadernos' | 'historico' | 'dados';
 
 export const MyStudyView: React.FC = () => {
   const {
@@ -64,12 +74,22 @@ export const MyStudyView: React.FC = () => {
   // Custom notebook creation state
   const [nbTitle, setNbTitle] = useState('');
   const [nbDesc, setNbDesc] = useState('');
+  const [nbSubjectFilter, setNbSubjectFilter] = useState<string>('ALL');
   const [nbSearch, setNbSearch] = useState('');
+  const [nbQuickPickId, setNbQuickPickId] = useState('');
   const [nbSelectedIds, setNbSelectedIds] = useState<string[]>([]);
+  const [notebookPendingDelete, setNotebookPendingDelete] =
+    useState<StudyNotebook | null>(null);
 
-  // Backup & Import state
+  // Backup & Import state (with explicit confirmation before overwriting)
   const [backupMessage, setBackupMessage] = useState<string | null>(null);
   const [backupError, setBackupError] = useState<string | null>(null);
+  const [pendingRestorePayload, setPendingRestorePayload] =
+    useState<BackupPayload | null>(null);
+  const [pendingRestoreFilename, setPendingRestoreFilename] =
+    useState<string>('');
+  const [restoreBusy, setRestoreBusy] = useState(false);
+
   const [importText, setImportText] = useState('');
   const [validationReport, setValidationReport] =
     useState<ValidationReport | null>(null);
@@ -101,19 +121,46 @@ export const MyStudyView: React.FC = () => {
     return questions.filter((q) => latest.get(q.id) === false);
   }, [questionRecords, questions]);
 
+  const subjectOptions = useMemo(() => {
+    const subjects = Array.from(
+      new Set(questions.map((q) => q.classification.subject))
+    ).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    return [
+      { value: 'ALL', label: 'Todas as disciplinas' },
+      ...subjects.map((s) => ({ value: s, label: s })),
+    ];
+  }, [questions]);
+
   const filteredNotebookQuestions = useMemo(() => {
     const q = nbSearch.trim().toLowerCase();
-    if (!q) return questions.slice(0, 80);
     return questions
-      .filter(
-        (item) =>
+      .filter((item) => {
+        if (
+          nbSubjectFilter !== 'ALL' &&
+          item.classification.subject !== nbSubjectFilter
+        ) {
+          return false;
+        }
+        if (!q) return true;
+        return (
           item.originalCode.toLowerCase().includes(q) ||
           item.classification.subject.toLowerCase().includes(q) ||
           item.classification.topic.toLowerCase().includes(q) ||
           item.stem.toLowerCase().includes(q)
-      )
+        );
+      })
       .slice(0, 80);
-  }, [nbSearch, questions]);
+  }, [nbSearch, nbSubjectFilter, questions]);
+
+  const quickPickOptions = useMemo(
+    () =>
+      questions.map((q) => ({
+        value: q.id,
+        label: `${q.originalCode} · ${q.classification.subject}`,
+        hint: q.classification.topic,
+      })),
+    [questions]
+  );
 
   const savedScratchpadList = useMemo(
     () =>
@@ -156,6 +203,12 @@ export const MyStudyView: React.FC = () => {
     setNbSelectedIds([]);
   };
 
+  const handleConfirmDeleteNotebook = async () => {
+    if (!notebookPendingDelete) return;
+    await deleteNotebook(notebookPendingDelete.id);
+    setNotebookPendingDelete(null);
+  };
+
   const handleExportBackup = async () => {
     setBackupError(null);
     setBackupMessage(null);
@@ -174,7 +227,9 @@ export const MyStudyView: React.FC = () => {
     );
   };
 
-  const handleRestoreFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleSelectRestoreFile = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setBackupError(null);
@@ -182,14 +237,45 @@ export const MyStudyView: React.FC = () => {
     try {
       const text = await file.text();
       const parsed = JSON.parse(text) as BackupPayload;
-      await importBackup(parsed);
-      setBackupMessage('Backup restaurado com sucesso neste dispositivo.');
+      if (
+        !parsed ||
+        typeof parsed !== 'object' ||
+        !parsed.data ||
+        !Array.isArray(parsed.data.questionRecords)
+      ) {
+        throw new Error(
+          'Arquivo de backup inválido. Selecione um arquivo .json exportado pelo UFRR Study.'
+        );
+      }
+      setPendingRestorePayload(parsed);
+      setPendingRestoreFilename(file.name);
     } catch (err) {
       setBackupError(
         err instanceof Error ? err.message : 'Falha ao ler arquivo de backup.'
       );
     } finally {
       e.target.value = '';
+    }
+  };
+
+  const handleConfirmRestore = async () => {
+    if (!pendingRestorePayload) return;
+    setRestoreBusy(true);
+    setBackupError(null);
+    setBackupMessage(null);
+    try {
+      await importBackup(pendingRestorePayload);
+      setBackupMessage(
+        `Backup "${pendingRestoreFilename}" restaurado com sucesso neste dispositivo.`
+      );
+      setPendingRestorePayload(null);
+      setPendingRestoreFilename('');
+    } catch (err) {
+      setBackupError(
+        err instanceof Error ? err.message : 'Falha ao restaurar arquivo de backup.'
+      );
+    } finally {
+      setRestoreBusy(false);
     }
   };
 
@@ -203,9 +289,7 @@ export const MyStudyView: React.FC = () => {
         report.canImportWithWarnings ? (parsed as ImportPackageSchema) : null
       );
     } catch {
-      setValidationReport(
-        validateImportPackage(null, questions, exams)
-      );
+      setValidationReport(validateImportPackage(null, questions, exams));
       setParsedPkg(null);
     }
   };
@@ -274,103 +358,109 @@ export const MyStudyView: React.FC = () => {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-2 border-b border-[var(--border-hairline)]">
         <div>
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-neutral-900 dark:text-neutral-50">
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
             Meu Estudo
           </h1>
-          <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-1">
-            Revisões, anotações manuscritas, cadernos personalizados, backups e importação de provas.
+          <p className="text-sm text-[var(--text-secondary)] mt-1">
+            Revisões pessoais, anotações manuscritas, cadernos, histórico e administração técnica do acervo.
           </p>
         </div>
 
-        {/* Sub-navigation Tabs */}
-        <div className="flex flex-wrap items-center gap-1 bg-neutral-100 dark:bg-[#11161D] p-1 rounded-xl">
-          {(
-            [
-              { id: 'revisao', label: 'Revisões & Histórico' },
-              { id: 'anotacoes', label: 'Anotações' },
-              { id: 'cadernos', label: 'Cadernos' },
-              { id: 'dados', label: 'Backup & Importação' },
-            ] as const
-          ).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setTab(item.id)}
-              className={`min-h-[40px] px-3.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
-                tab === item.id
-                  ? 'bg-white dark:bg-[#1C232D] text-neutral-900 dark:text-neutral-100 shadow-sm'
-                  : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-200'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+        <div className="shrink-0">
+          <SegmentedTabs<MyStudyTab>
+            value={tab}
+            onChange={setTab}
+            ariaLabel="Seções de Meu Estudo"
+            size="sm"
+            items={[
+              { value: 'revisao', label: 'Revisão' },
+              {
+                value: 'anotacoes',
+                label: 'Anotações',
+                count: savedScratchpadList.length,
+              },
+              {
+                value: 'cadernos',
+                label: 'Cadernos',
+                count: notebooks.length,
+              },
+              {
+                value: 'historico',
+                label: 'Histórico',
+                count: questionRecords.length,
+              },
+              { value: 'dados', label: 'Administração' },
+            ]}
+          />
         </div>
       </header>
 
       {/* Active Session Continuation Banner */}
       {activeAttempt && (
-        <div className="rounded-2xl border border-blue-200 dark:border-blue-800 bg-blue-50/60 dark:bg-blue-950/30 p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="rounded-2xl border border-[var(--accent)]/35 bg-[var(--accent-subtle)] px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
           <div className="text-sm">
-            <span className="font-semibold text-neutral-900 dark:text-neutral-100">
+            <span className="font-semibold text-[var(--text-primary)]">
               Sessão anterior em andamento:
             </span>{' '}
-            <span className="text-neutral-700 dark:text-neutral-300">
+            <span className="text-[var(--text-secondary)]">
               {activeAttempt.examName}
             </span>
           </div>
-          <button
-            type="button"
+          <Button
+            variant="primary"
+            size="sm"
             onClick={() => {
               setResumeAttemptId(activeAttempt.id);
               setActiveSection('simulados');
             }}
-            className="min-h-[40px] px-4 rounded-xl bg-blue-600 text-white text-xs font-medium whitespace-nowrap"
           >
             Continuar sessão
-          </button>
+          </Button>
         </div>
       )}
 
-      {/* TAB 1: REVISÕES & HISTÓRICO */}
+      {/* TAB 1: REVISÃO (3-way queues: Favoritas, Erradas, Marcadas) */}
       {tab === 'revisao' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
           {/* Favorites */}
-          <section className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#151B23] p-5 space-y-4">
+          <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-sm font-semibold text-neutral-900 dark:text-neutral-100 flex items-center gap-2">
-                <Star className="w-4 h-4 text-amber-500" />
+              <h2 className="font-display text-sm font-semibold text-[var(--text-primary)] flex items-center gap-2">
+                <Star className="w-4 h-4 text-[var(--warning)]" />
                 Favoritas
               </h2>
-              <span className="text-xs font-mono tabular-nums text-neutral-500">
+              <span className="text-xs font-mono tabular-nums text-[var(--text-muted)]">
                 {favoriteQuestions.length}
               </span>
             </div>
             {favoriteQuestions.length === 0 ? (
-              <p className="text-xs text-neutral-500 py-4">
-                Nenhuma questão favoritada ainda.
-              </p>
+              <EmptyState
+                compact
+                title="Sem favoritas"
+                description="Marque questões no leitor com a estrela para acessá-las aqui."
+              />
             ) : (
-              <ul className="divide-y divide-neutral-100 dark:divide-neutral-800">
+              <ul className="divide-y divide-[var(--border-hairline)]">
                 {favoriteQuestions.map((q) => (
                   <li key={q.id} className="py-2.5 flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold text-neutral-800 dark:text-neutral-200 truncate">
+                      <p className="text-xs font-semibold text-[var(--text-primary)] truncate">
                         {q.originalCode} · {q.classification.subject}
                       </p>
-                      <p className="text-[11px] text-neutral-500 truncate">
+                      <p className="text-[11px] text-[var(--text-muted)] truncate">
                         {q.classification.topic}
                       </p>
                     </div>
-                    <button
-                      type="button"
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       onClick={() => openQuestionInBank(q.id)}
-                      className="min-h-[36px] px-2.5 rounded-lg text-xs font-medium text-blue-700 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 shrink-0"
+                      className="text-[var(--accent-text)]"
                     >
                       Abrir
-                    </button>
+                    </Button>
                   </li>
                 ))}
               </ul>
@@ -378,39 +468,42 @@ export const MyStudyView: React.FC = () => {
           </section>
 
           {/* Wrong Questions */}
-          <section className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#151B23] p-5 space-y-4">
+          <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-sm font-semibold text-neutral-900 dark:text-neutral-100 flex items-center gap-2">
-                <XCircle className="w-4 h-4 text-red-500" />
+              <h2 className="font-display text-sm font-semibold text-[var(--text-primary)] flex items-center gap-2">
+                <XCircle className="w-4 h-4 text-[var(--error)]" />
                 Questões erradas
               </h2>
-              <span className="text-xs font-mono tabular-nums text-neutral-500">
+              <span className="text-xs font-mono tabular-nums text-[var(--text-muted)]">
                 {wrongQuestions.length}
               </span>
             </div>
             {wrongQuestions.length === 0 ? (
-              <p className="text-xs text-neutral-500 py-4">
-                Nenhuma questão com erro recente.
-              </p>
+              <EmptyState
+                compact
+                title="Sem erros recentes"
+                description="Questões erradas no banco ou simulados aparecem aqui para revisão focada."
+              />
             ) : (
-              <ul className="divide-y divide-neutral-100 dark:divide-neutral-800">
+              <ul className="divide-y divide-[var(--border-hairline)]">
                 {wrongQuestions.map((q) => (
                   <li key={q.id} className="py-2.5 flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold text-neutral-800 dark:text-neutral-200 truncate">
+                      <p className="text-xs font-semibold text-[var(--text-primary)] truncate">
                         {q.originalCode} · {q.classification.subject}
                       </p>
-                      <p className="text-[11px] text-neutral-500 truncate">
+                      <p className="text-[11px] text-[var(--text-muted)] truncate">
                         {q.classification.topic}
                       </p>
                     </div>
-                    <button
-                      type="button"
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       onClick={() => openQuestionInBank(q.id)}
-                      className="min-h-[36px] px-2.5 rounded-lg text-xs font-medium text-blue-700 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 shrink-0"
+                      className="text-[var(--accent-text)]"
                     >
                       Refazer
-                    </button>
+                    </Button>
                   </li>
                 ))}
               </ul>
@@ -418,110 +511,45 @@ export const MyStudyView: React.FC = () => {
           </section>
 
           {/* Flagged for Review */}
-          <section className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#151B23] p-5 space-y-4">
+          <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-sm font-semibold text-neutral-900 dark:text-neutral-100 flex items-center gap-2">
-                <Flag className="w-4 h-4 text-blue-600" />
+              <h2 className="font-display text-sm font-semibold text-[var(--text-primary)] flex items-center gap-2">
+                <Flag className="w-4 h-4 text-[var(--accent-text)]" />
                 Marcadas para revisar
               </h2>
-              <span className="text-xs font-mono tabular-nums text-neutral-500">
+              <span className="text-xs font-mono tabular-nums text-[var(--text-muted)]">
                 {reviewQuestions.length}
               </span>
             </div>
             {reviewQuestions.length === 0 ? (
-              <p className="text-xs text-neutral-500 py-4">
-                Nenhuma questão marcada para revisão.
-              </p>
+              <EmptyState
+                compact
+                title="Sem marcações"
+                description="Use a bandeira nas questões que merecem uma segunda leitura."
+              />
             ) : (
-              <ul className="divide-y divide-neutral-100 dark:divide-neutral-800">
+              <ul className="divide-y divide-[var(--border-hairline)]">
                 {reviewQuestions.map((q) => (
                   <li key={q.id} className="py-2.5 flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold text-neutral-800 dark:text-neutral-200 truncate">
+                      <p className="text-xs font-semibold text-[var(--text-primary)] truncate">
                         {q.originalCode} · {q.classification.subject}
                       </p>
-                      <p className="text-[11px] text-neutral-500 truncate">
+                      <p className="text-[11px] text-[var(--text-muted)] truncate">
                         {q.classification.topic}
                       </p>
                     </div>
-                    <button
-                      type="button"
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       onClick={() => openQuestionInBank(q.id)}
-                      className="min-h-[36px] px-2.5 rounded-lg text-xs font-medium text-blue-700 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 shrink-0"
+                      className="text-[var(--accent-text)]"
                     >
                       Revisar
-                    </button>
+                    </Button>
                   </li>
                 ))}
               </ul>
-            )}
-          </section>
-
-          {/* Answer History */}
-          <section className="lg:col-span-3 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#151B23] p-6 space-y-4">
-            <h2 className="font-display text-base font-semibold text-neutral-900 dark:text-neutral-100 flex items-center gap-2">
-              <History className="w-4 h-4 text-neutral-500" />
-              Histórico de respostas ({questionRecords.length})
-            </h2>
-            {questionRecords.length === 0 ? (
-              <p className="text-sm text-neutral-500 py-4">
-                Nenhuma resposta registrada até o momento.
-              </p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-neutral-200 dark:border-neutral-800 text-xs text-neutral-500">
-                      <th className="py-2 text-left font-medium">Data</th>
-                      <th className="py-2 text-left font-medium">Disciplina / Assunto</th>
-                      <th className="py-2 text-left font-medium">Origem</th>
-                      <th className="py-2 text-right font-medium">Escolha</th>
-                      <th className="py-2 text-right font-medium">Resultado</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
-                    {questionRecords.slice(0, 25).map((r) => (
-                      <tr key={r.id}>
-                        <td className="py-2.5 font-mono text-xs tabular-nums text-neutral-500">
-                          {new Intl.DateTimeFormat('pt-BR', {
-                            dateStyle: 'short',
-                            timeStyle: 'short',
-                          }).format(new Date(r.answeredAt))}
-                        </td>
-                        <td className="py-2.5">
-                          <span className="font-medium text-neutral-900 dark:text-neutral-100">
-                            {r.subject}
-                          </span>{' '}
-                          <span className="text-xs text-neutral-500">· {r.topic}</span>
-                        </td>
-                        <td className="py-2.5 text-xs text-neutral-500">
-                          {r.source === 'simulado' ? 'Simulado' : 'Banco'}
-                        </td>
-                        <td className="py-2.5 text-right font-mono font-semibold">
-                          {r.selectedLetter}
-                        </td>
-                        <td
-                          className={`py-2.5 text-right text-xs font-medium ${
-                            r.hasOfficialKey === false
-                              ? 'text-blue-700 dark:text-blue-400'
-                              : r.isCorrect
-                                ? 'text-emerald-600 dark:text-emerald-400'
-                                : 'text-red-600 dark:text-red-400'
-                          }`}
-                        >
-                          {r.hasOfficialKey === false
-                            ? 'Gabarito pendente'
-                            : r.wasAnnulled
-                              ? 'Anulada'
-                              : r.isCorrect
-                                ? 'Acerto'
-                                : 'Erro'}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
             )}
           </section>
         </div>
@@ -530,17 +558,19 @@ export const MyStudyView: React.FC = () => {
       {/* TAB 2: ANOTAÇÕES MANUSCRITAS */}
       {tab === 'anotacoes' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <aside className="lg:col-span-4 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#151B23] p-5 space-y-3">
-            <h2 className="font-display text-sm font-semibold text-neutral-900 dark:text-neutral-100 flex items-center gap-2">
-              <PenLine className="w-4 h-4 text-blue-600" />
+          <aside className="lg:col-span-4 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 space-y-3">
+            <h2 className="font-display text-sm font-semibold text-[var(--text-primary)] flex items-center gap-2">
+              <PenLine className="w-4 h-4 text-[var(--accent-text)]" />
               Anotações salvas ({savedScratchpadList.length})
             </h2>
             {savedScratchpadList.length === 0 ? (
-              <p className="text-xs text-neutral-500 py-4 leading-relaxed">
-                Seus rascunhos com caneta feitos nas questões, simulados ou folhas de redação aparecerão aqui automaticamente.
-              </p>
+              <EmptyState
+                compact
+                title="Nenhuma anotação salva"
+                description="Seus rascunhos com caneta nas questões, simulados ou folhas de redação aparecerão aqui."
+              />
             ) : (
-              <div className="space-y-2">
+              <div className="space-y-2 max-h-[540px] overflow-y-auto pr-0.5">
                 {savedScratchpadList.map((note) => (
                   <button
                     key={note.id}
@@ -548,14 +578,14 @@ export const MyStudyView: React.FC = () => {
                     onClick={() => setSelectedNoteId(note.id)}
                     className={`w-full min-h-[48px] px-3.5 py-2.5 rounded-xl border text-left transition-colors ${
                       activeScratchpad?.id === note.id
-                        ? 'border-blue-600 bg-blue-50/70 dark:bg-blue-950/30'
-                        : 'border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-800'
+                        ? 'border-[var(--accent)] bg-[var(--accent-subtle)]'
+                        : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-alt)]'
                     }`}
                   >
-                    <p className="text-xs font-semibold text-neutral-900 dark:text-neutral-100 truncate">
+                    <p className="text-xs font-semibold text-[var(--text-primary)] truncate">
                       {note.title}
                     </p>
-                    <p className="text-[11px] text-neutral-500 tabular-nums mt-0.5">
+                    <p className="text-[11px] text-[var(--text-muted)] tabular-nums mt-0.5">
                       {note.strokes.length} traços ·{' '}
                       {new Intl.DateTimeFormat('pt-BR', {
                         dateStyle: 'short',
@@ -571,15 +601,15 @@ export const MyStudyView: React.FC = () => {
           <div className="lg:col-span-8">
             {activeScratchpad ? (
               activeScratchpad.scope === 'question-overlay' ? (
-                <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#151B23] p-6 sm:p-8 space-y-4">
+                <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-8 space-y-4">
                   <div className="space-y-1">
-                    <p className="text-xs font-medium text-blue-700 dark:text-blue-400">
+                    <p className="text-xs font-medium text-[var(--accent-text)]">
                       Anotação diretamente sobre a questão
                     </p>
-                    <h3 className="font-display text-lg font-semibold text-neutral-900 dark:text-neutral-50">
+                    <h3 className="font-display text-lg font-semibold text-[var(--text-primary)]">
                       {activeScratchpad.title}
                     </h3>
-                    <p className="text-xs text-neutral-500 tabular-nums">
+                    <p className="text-xs text-[var(--text-muted)] tabular-nums">
                       {activeScratchpad.strokes.length}{' '}
                       {activeScratchpad.strokes.length === 1 ? 'traço salvo' : 'traços salvos'}{' '}
                       · Atualizado em{' '}
@@ -589,17 +619,17 @@ export const MyStudyView: React.FC = () => {
                       }).format(new Date(activeScratchpad.updatedAt))}
                     </p>
                   </div>
-                  <p className="text-sm text-neutral-600 dark:text-neutral-300 leading-relaxed">
+                  <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
                     Estes traços estão ancorados diretamente ao texto, às figuras e às alternativas originais desta questão. Abra a questão para visualizar ou continuar editando sobre o conteúdo original.
                   </p>
-                  <button
-                    type="button"
+                  <Button
+                    variant="primary"
+                    size="md"
                     onClick={() => openQuestionInBank(activeScratchpad.targetId)}
-                    className="min-h-[44px] px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium inline-flex items-center gap-2"
                   >
                     <Play className="w-4 h-4" />
-                    Abrir questão com anotações
-                  </button>
+                    <span>Abrir questão com anotações</span>
+                  </Button>
                 </div>
               ) : (
                 <PenCanvas
@@ -618,9 +648,11 @@ export const MyStudyView: React.FC = () => {
                 />
               )
             ) : (
-              <div className="rounded-2xl border border-dashed border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#151B23] p-10 text-center text-sm text-neutral-500">
-                Selecione uma anotação à esquerda ou crie um rascunho em qualquer questão.
-              </div>
+              <EmptyState
+                icon={<PenLine className="w-5 h-5" />}
+                title="Selecione uma anotação"
+                description="Escolha uma anotação na lista ao lado ou use o botão Desenhar em qualquer questão."
+              />
             )}
           </div>
         </div>
@@ -629,14 +661,14 @@ export const MyStudyView: React.FC = () => {
       {/* TAB 3: CADERNOS PERSONALIZADOS */}
       {tab === 'cadernos' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <section className="lg:col-span-5 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#151B23] p-6 space-y-4">
-            <h2 className="font-display text-base font-semibold text-neutral-900 dark:text-neutral-100 flex items-center gap-2">
-              <FolderPlus className="w-4 h-4 text-blue-600" />
+          <section className="lg:col-span-5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 space-y-4">
+            <h2 className="font-display text-base font-semibold text-[var(--text-primary)] flex items-center gap-2">
+              <FolderPlus className="w-4 h-4 text-[var(--accent-text)]" />
               Criar caderno personalizado
             </h2>
             <form onSubmit={(e) => void handleCreateNotebook(e)} className="space-y-4">
               <label className="block space-y-1 text-xs">
-                <span className="font-medium text-neutral-700 dark:text-neutral-300">
+                <span className="font-medium text-[var(--text-secondary)]">
                   Nome do caderno
                 </span>
                 <input
@@ -645,12 +677,12 @@ export const MyStudyView: React.FC = () => {
                   value={nbTitle}
                   onChange={(e) => setNbTitle(e.target.value)}
                   placeholder="Ex.: Revisão Medicina — Bio & Quím"
-                  className="w-full min-h-[42px] rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-[#11161D] px-3 text-sm"
+                  className="w-full min-h-[42px] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)]/55 px-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
                 />
               </label>
 
               <label className="block space-y-1 text-xs">
-                <span className="font-medium text-neutral-700 dark:text-neutral-300">
+                <span className="font-medium text-[var(--text-secondary)]">
                   Descrição (opcional)
                 </span>
                 <input
@@ -658,30 +690,58 @@ export const MyStudyView: React.FC = () => {
                   value={nbDesc}
                   onChange={(e) => setNbDesc(e.target.value)}
                   placeholder="Objetivo ou foco da sessão"
-                  className="w-full min-h-[42px] rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-[#11161D] px-3 text-sm"
+                  className="w-full min-h-[42px] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)]/55 px-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
                 />
               </label>
 
-              <div className="space-y-2">
+              {/* Quick Combobox Picker across all 450 questions */}
+              <div className="space-y-1.5">
+                <Combobox
+                  label="Adicionar questão rapidamente por busca"
+                  value={nbQuickPickId}
+                  onChange={(id) => {
+                    if (!id) return;
+                    setNbQuickPickId('');
+                    setNbSelectedIds((prev) =>
+                      prev.includes(id) ? prev : [...prev, id]
+                    );
+                  }}
+                  options={quickPickOptions}
+                  placeholder="Pesquisar código, disciplina ou assunto..."
+                  searchPlaceholder="Ex.: UFRR 2025, Estequiometria, Genética..."
+                />
+              </div>
+
+              <div className="space-y-2 pt-2 border-t border-[var(--border-hairline)]">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
-                    Selecionar questões ({nbSelectedIds.length} marcadas)
+                  <span className="text-xs font-medium text-[var(--text-secondary)] tabular-nums">
+                    Selecionar em lote ({nbSelectedIds.length} marcadas)
                   </span>
-                  <span className="text-[11px] text-neutral-500">
+                  <span className="text-[11px] text-[var(--text-muted)]">
                     Exibindo até 80 resultados
                   </span>
                 </div>
-                <input
-                  type="search"
-                  value={nbSearch}
-                  onChange={(e) => setNbSearch(e.target.value)}
-                  placeholder="Filtrar por código, disciplina ou assunto..."
-                  aria-label="Filtrar questões para o caderno"
-                  className="w-full min-h-[38px] rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-[#11161D] px-3 text-xs"
-                />
-                <div className="max-h-60 overflow-y-auto rounded-xl border border-neutral-200 dark:border-neutral-800 divide-y divide-neutral-100 dark:divide-neutral-800">
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <Select
+                    value={nbSubjectFilter}
+                    onChange={setNbSubjectFilter}
+                    options={subjectOptions}
+                    ariaLabel="Filtrar disciplina para o caderno"
+                  />
+                  <input
+                    type="search"
+                    value={nbSearch}
+                    onChange={(e) => setNbSearch(e.target.value)}
+                    placeholder="Filtrar texto..."
+                    aria-label="Filtrar questões para o caderno"
+                    className="w-full min-h-[42px] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+                  />
+                </div>
+
+                <div className="max-h-56 overflow-y-auto rounded-xl border border-[var(--border-hairline)] divide-y divide-[var(--border-hairline)]">
                   {filteredNotebookQuestions.length === 0 ? (
-                    <p className="p-3 text-xs text-neutral-500">
+                    <p className="p-3 text-xs text-[var(--text-muted)]">
                       Nenhuma questão encontrada para esse filtro.
                     </p>
                   ) : (
@@ -690,7 +750,7 @@ export const MyStudyView: React.FC = () => {
                       return (
                         <label
                           key={q.id}
-                          className="min-h-[44px] px-3 py-2 flex items-center gap-2.5 text-xs cursor-pointer hover:bg-neutral-50 dark:hover:bg-neutral-800/50"
+                          className="min-h-[42px] px-3 py-2 flex items-center gap-2.5 text-xs cursor-pointer hover:bg-[var(--bg-surface-alt)]/60"
                         >
                           <input
                             type="checkbox"
@@ -702,12 +762,12 @@ export const MyStudyView: React.FC = () => {
                                   : [...prev, q.id]
                               )
                             }
-                            className="w-4 h-4 rounded accent-blue-600"
+                            className="w-4 h-4 rounded accent-[var(--accent)]"
                           />
-                          <span className="font-mono font-semibold text-neutral-800 dark:text-neutral-200 shrink-0">
+                          <span className="font-mono font-semibold text-[var(--text-primary)] shrink-0">
                             {q.originalCode}
                           </span>
-                          <span className="text-neutral-600 dark:text-neutral-400 truncate">
+                          <span className="text-[var(--text-secondary)] truncate">
                             {q.classification.subject} · {q.classification.topic}
                           </span>
                         </label>
@@ -717,60 +777,66 @@ export const MyStudyView: React.FC = () => {
                 </div>
               </div>
 
-              <button
+              <Button
                 type="submit"
+                variant="primary"
+                size="md"
                 disabled={!nbTitle.trim() || nbSelectedIds.length === 0}
-                className="w-full min-h-[44px] rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white text-sm font-medium"
+                className="w-full"
               >
                 Salvar caderno personalizado
-              </button>
+              </Button>
             </form>
           </section>
 
           <section className="lg:col-span-7 space-y-4">
-            <h2 className="font-display text-base font-semibold text-neutral-900 dark:text-neutral-100 flex items-center gap-2">
-              <BookMarked className="w-4 h-4 text-neutral-500" />
+            <h2 className="font-display text-base font-semibold text-[var(--text-primary)] flex items-center gap-2">
+              <BookMarked className="w-4 h-4 text-[var(--text-muted)]" />
               Meus cadernos ({notebooks.length})
             </h2>
             {notebooks.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#151B23] p-8 text-center text-sm text-neutral-500">
-                Monte cadernos misturando questões de diferentes disciplinas e assuntos para criar sessões personalizadas de revisão.
-              </div>
+              <EmptyState
+                icon={<BookMarked className="w-5 h-5" />}
+                title="Nenhum caderno personalizado"
+                description="Monte cadernos misturando questões de diferentes disciplinas e assuntos para criar sessões personalizadas de revisão."
+              />
             ) : (
               <div className="space-y-3">
                 {notebooks.map((nb) => (
                   <article
                     key={nb.id}
-                    className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#151B23] p-5 flex flex-wrap items-center justify-between gap-4"
+                    className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 flex flex-wrap items-center justify-between gap-4"
                   >
-                    <div>
-                      <h3 className="font-display text-base font-semibold text-neutral-900 dark:text-neutral-100">
+                    <div className="min-w-0">
+                      <h3 className="font-display text-base font-semibold text-[var(--text-primary)]">
                         {nb.title}
                       </h3>
-                      <p className="text-xs text-neutral-500 mt-0.5">
-                        {nb.description} · {nb.questionIds.length} questões
+                      <p className="text-xs text-[var(--text-muted)] mt-0.5 tabular-nums">
+                        {nb.description} · {nb.questionIds.length}{' '}
+                        {nb.questionIds.length === 1 ? 'questão' : 'questões'}
                       </p>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
+                    <div className="flex items-center gap-2 shrink-0">
+                      <Button
+                        variant="primary"
+                        size="sm"
                         onClick={() => {
                           setFocusedNotebookId(nb.id);
                           setActiveSection('questoes');
                         }}
-                        className="min-h-[42px] px-4 rounded-xl bg-neutral-900 dark:bg-blue-600 text-white text-xs font-medium flex items-center gap-1.5"
                       >
                         <Play className="w-3.5 h-3.5" />
-                        Estudar caderno
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void deleteNotebook(nb.id)}
+                        <span>Estudar caderno</span>
+                      </Button>
+                      <Button
+                        variant="danger-outline"
+                        size="sm"
+                        onClick={() => setNotebookPendingDelete(nb)}
                         aria-label={`Excluir caderno ${nb.title}`}
-                        className="min-h-[42px] min-w-[42px] rounded-xl border border-neutral-200 dark:border-neutral-700 flex items-center justify-center text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
+                        className="px-2.5"
                       >
                         <Trash2 className="w-4 h-4" />
-                      </button>
+                      </Button>
                     </div>
                   </article>
                 ))}
@@ -780,55 +846,164 @@ export const MyStudyView: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 4: BACKUP, DEMO FIXTURE CONTROL & ETAPA 2 IMPORT PIPELINE */}
+      {/* TAB 4: HISTÓRICO DE RESPOSTAS */}
+      {tab === 'historico' && (
+        <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-display text-base font-semibold text-[var(--text-primary)] flex items-center gap-2">
+              <History className="w-4 h-4 text-[var(--text-muted)]" />
+              Histórico de respostas ({questionRecords.length})
+            </h2>
+            {questionRecords.length > 50 && (
+              <span className="text-xs text-[var(--text-muted)] tabular-nums">
+                Exibindo as 50 mais recentes
+              </span>
+            )}
+          </div>
+
+          {questionRecords.length === 0 ? (
+            <EmptyState
+              icon={<History className="w-5 h-5" />}
+              title="Nenhuma resposta registrada"
+              description="Seu histórico cronológico de respostas no Banco de Questões e Simulados aparecerá aqui."
+            />
+          ) : (
+            <div className="overflow-x-auto rounded-xl border border-[var(--border-hairline)]">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="bg-[var(--bg-surface-alt)] border-b border-[var(--border-hairline)] text-xs text-[var(--text-muted)]">
+                    <th className="px-4 py-2.5 text-left font-medium">Data</th>
+                    <th className="px-4 py-2.5 text-left font-medium">Disciplina / Assunto</th>
+                    <th className="px-4 py-2.5 text-left font-medium">Origem</th>
+                    <th className="px-4 py-2.5 text-right font-medium">Escolha</th>
+                    <th className="px-4 py-2.5 text-right font-medium">Resultado</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-hairline)]">
+                  {questionRecords.slice(0, 50).map((r) => (
+                    <tr
+                      key={r.id}
+                      className="hover:bg-[var(--bg-surface-alt)]/40 cursor-pointer"
+                      onClick={() => openQuestionInBank(r.questionId)}
+                    >
+                      <td className="px-4 py-2.5 font-mono text-xs tabular-nums text-[var(--text-muted)] whitespace-nowrap">
+                        {new Intl.DateTimeFormat('pt-BR', {
+                          dateStyle: 'short',
+                          timeStyle: 'short',
+                        }).format(new Date(r.answeredAt))}
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <span className="font-medium text-[var(--text-primary)]">
+                          {r.subject}
+                        </span>{' '}
+                        <span className="text-xs text-[var(--text-muted)]">
+                          · {r.topic}
+                        </span>
+                      </td>
+                      <td className="px-4 py-2.5 text-xs text-[var(--text-muted)]">
+                        {r.source === 'simulado' ? 'Simulado' : 'Banco'}
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-mono font-semibold tabular-nums text-[var(--text-primary)]">
+                        {r.selectedLetter}
+                      </td>
+                      <td
+                        className={`px-4 py-2.5 text-right text-xs font-medium whitespace-nowrap ${
+                          r.hasOfficialKey === false
+                            ? 'text-[var(--accent-text)]'
+                            : r.isCorrect
+                              ? 'text-[var(--success)]'
+                              : 'text-[var(--error)]'
+                        }`}
+                      >
+                        {r.hasOfficialKey === false
+                          ? 'Gabarito pendente'
+                          : r.wasAnnulled
+                            ? 'Anulada'
+                            : r.isCorrect
+                              ? 'Acerto'
+                              : 'Erro'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* TAB 5: ADMINISTRAÇÃO, INTEGRIDADE DO ACERVO, BACKUP & IMPORTAÇÃO */}
       {tab === 'dados' && (
         <div className="space-y-6">
+          <ResolutionCoveragePanel />
+
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Backup & Restore */}
-            <section className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#151B23] p-6 space-y-4">
+            {/* Safe Backup Export + Separate Overwrite Restore */}
+            <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 space-y-5">
               <div className="flex items-center gap-2">
-                <Database className="w-5 h-5 text-blue-600" />
-                <h2 className="font-display text-base font-semibold text-neutral-900 dark:text-neutral-100">
+                <Database className="w-5 h-5 text-[var(--accent-text)]" />
+                <h2 className="font-display text-base font-semibold text-[var(--text-primary)]">
                   Backup local e privacidade (IndexedDB)
                 </h2>
               </div>
 
-              <p className="text-sm text-neutral-600 dark:text-neutral-300 leading-relaxed">
-                Como a plataforma funciona sem login, todos os seus simulados, estatísticas, cadernos e anotações manuscritas ficam salvos localmente no navegador deste tablet.{' '}
-                <strong className="font-semibold text-neutral-900 dark:text-neutral-100">
-                  Limpar os dados do navegador apaga o histórico caso você não possua um arquivo de backup.
-                </strong>
+              <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+                Como a plataforma funciona sem login, todos os seus simulados, estatísticas, cadernos e anotações manuscritas ficam salvos localmente no navegador deste dispositivo.
               </p>
 
-              <div className="flex flex-wrap items-center gap-3 pt-1">
-                <button
-                  type="button"
+              {/* Safe Non-Destructive Export */}
+              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)]/50 p-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <p className="text-xs font-semibold text-[var(--text-primary)]">
+                    Exportar cópia de segurança
+                  </p>
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    Baixa um arquivo .json com todas as respostas, anotações e cadernos.
+                  </p>
+                </div>
+                <Button
+                  variant="primary"
+                  size="sm"
                   onClick={() => void handleExportBackup()}
-                  className="min-h-[44px] px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium flex items-center gap-2"
                 >
                   <Download className="w-4 h-4" />
-                  Exportar backup (.json)
-                </button>
+                  <span>Exportar backup (.json)</span>
+                </Button>
+              </div>
 
-                <label className="min-h-[44px] px-4 rounded-xl border border-neutral-200 dark:border-neutral-700 hover:bg-neutral-50 dark:hover:bg-neutral-800 text-xs font-medium text-neutral-800 dark:text-neutral-100 flex items-center gap-2 cursor-pointer">
+              {/* Destructive Overwrite Restore — Visually Separated */}
+              <div className="rounded-xl border border-[var(--error)]/30 bg-[var(--error-subtle)]/35 p-4 space-y-2.5">
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 text-[var(--error)] shrink-0 mt-0.5" />
+                  <div className="space-y-0.5">
+                    <p className="text-xs font-semibold text-[var(--text-primary)]">
+                      Restaurar backup completo (sobrescreve dados locais)
+                    </p>
+                    <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+                      Substitui o histórico, cadernos e anotações atuais deste navegador pelo conteúdo do arquivo escolhido. Confirmação obrigatória antes de aplicar.
+                    </p>
+                  </div>
+                </div>
+
+                <label className="min-h-[40px] px-4 rounded-xl border border-[var(--error)]/40 bg-[var(--bg-surface)] hover:bg-[var(--error-subtle)] text-xs font-medium text-[var(--error)] inline-flex items-center gap-2 cursor-pointer transition-colors">
                   <Upload className="w-4 h-4" />
-                  Restaurar backup
+                  <span>Selecionar backup para restaurar...</span>
                   <input
                     type="file"
                     accept="application/json"
-                    onChange={(e) => void handleRestoreFile(e)}
+                    onChange={(e) => void handleSelectRestoreFile(e)}
                     className="sr-only"
                   />
                 </label>
               </div>
 
               {backupMessage && (
-                <p className="text-xs text-emerald-700 dark:text-emerald-400 font-medium">
+                <p className="text-xs text-[var(--success)] font-medium">
                   {backupMessage}
                 </p>
               )}
               {backupError && (
-                <p className="text-xs text-red-600 dark:text-red-400 font-medium">
+                <p className="text-xs text-[var(--error)] font-medium">
                   {backupError}
                 </p>
               )}
@@ -837,25 +1012,25 @@ export const MyStudyView: React.FC = () => {
             {/* PWA & Fullscreen Guide for Xiaomi Pad 8 / Android */}
             <section
               data-testid="pwa-device-card"
-              className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#151B23] p-6 space-y-4"
+              className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 space-y-4"
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Smartphone className="w-5 h-5 text-blue-600" />
-                  <h2 className="font-display text-base font-semibold text-neutral-900 dark:text-neutral-100">
+                  <Smartphone className="w-5 h-5 text-[var(--accent-text)]" />
+                  <h2 className="font-display text-base font-semibold text-[var(--text-primary)]">
                     Aplicativo PWA e Tela Cheia (Xiaomi Pad 8)
                   </h2>
                 </div>
-                <span className="text-[11px] font-medium px-2.5 py-1 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300">
+                <span className="text-[11px] font-medium px-2.5 py-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] text-[var(--text-secondary)]">
                   {isStandalone ? 'Modo aplicativo ativo' : 'Modo navegador'}
                 </span>
               </div>
 
-              <p className="text-sm text-neutral-600 dark:text-neutral-300 leading-relaxed">
+              <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
                 No navegador, o botão <strong>Tela cheia</strong> no topo solicita a ocultação da barra de URL via Fullscreen API. Para abrir diretamente sem barra de endereço como aplicativo independente:
               </p>
 
-              <ol className="space-y-1.5 text-xs text-neutral-600 dark:text-neutral-300 leading-relaxed list-decimal list-inside">
+              <ol className="space-y-1.5 text-xs text-[var(--text-secondary)] leading-relaxed list-decimal list-inside">
                 <li>Toque no menu do navegador (⋮) no Xiaomi Pad 8.</li>
                 <li>
                   Escolha <strong>Instalar aplicativo</strong> ou{' '}
@@ -865,33 +1040,33 @@ export const MyStudyView: React.FC = () => {
               </ol>
 
               {!isStandalone && isInstallable && (
-                <button
-                  type="button"
+                <Button
+                  variant="primary"
+                  size="sm"
                   onClick={() => void promptInstall()}
-                  className="min-h-[42px] px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium inline-flex items-center gap-2"
                 >
                   <Download className="w-4 h-4" />
-                  Instalar aplicativo agora
-                </button>
+                  <span>Instalar aplicativo agora</span>
+                </Button>
               )}
             </section>
           </div>
 
           {/* Phase 2 Import & Integrity Validator */}
-          <section className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#151B23] p-6 space-y-5">
+          <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="font-display text-base font-semibold text-neutral-900 dark:text-neutral-100 flex items-center gap-2">
-                  <FileJson className="w-5 h-5 text-blue-600" />
-                  Pipeline de Importação e Validação de Provas (Etapa 2)
+                <h2 className="font-display text-base font-semibold text-[var(--text-primary)] flex items-center gap-2">
+                  <FileJson className="w-5 h-5 text-[var(--accent-text)]" />
+                  Importação e Validação de Provas (JSON)
                 </h2>
-                <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">
+                <p className="text-xs text-[var(--text-muted)] mt-1">
                   Valida esquema JSON v1.0, integridade A–E, textos compartilhados, recursos gráficos, gabaritos, duplicatas e atualização de edições existentes.
                 </p>
               </div>
 
-              <label className="min-h-[42px] px-4 rounded-xl border border-neutral-200 dark:border-neutral-700 hover:bg-neutral-50 dark:hover:bg-neutral-800 text-xs font-medium flex items-center gap-2 cursor-pointer">
-                <Upload className="w-4 h-4" />
+              <label className="min-h-[40px] px-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-alt)] text-xs font-medium text-[var(--text-primary)] flex items-center gap-2 cursor-pointer transition-colors">
+                <Upload className="w-4 h-4 text-[var(--text-muted)]" />
                 Selecionar pacote JSON
                 <input
                   type="file"
@@ -908,51 +1083,52 @@ export const MyStudyView: React.FC = () => {
               rows={6}
               placeholder='Cole aqui um pacote estruturado conforme ImportPackageSchema v1.0 ({ "schemaVersion": "1.0", "exam": ..., "provenance": ..., "questions": [...] })'
               aria-label="JSON do pacote de importação da prova"
-              className="w-full rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-[#11161D] p-3.5 font-mono text-xs text-neutral-800 dark:text-neutral-200 focus:outline-none focus:ring-2 focus:ring-blue-600"
+              className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)]/55 p-3.5 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
             />
 
             <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
+              <Button
+                variant="primary"
+                size="md"
                 disabled={!importText.trim()}
                 onClick={() => handleValidateImport(importText)}
-                className="min-h-[44px] px-5 rounded-xl bg-neutral-900 dark:bg-blue-600 text-white text-xs font-medium disabled:opacity-40"
               >
                 Validar integridade do pacote
-              </button>
+              </Button>
 
               {parsedPkg && validationReport?.canImportWithWarnings && (
-                <button
-                  type="button"
+                <Button
+                  variant="secondary"
+                  size="md"
                   onClick={() => void handleCommitImport()}
-                  className="min-h-[44px] px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium"
+                  className="border-[var(--success)]/45 bg-[var(--success-subtle)] text-[var(--success)]"
                 >
                   Confirmar importação no dispositivo
-                </button>
+                </Button>
               )}
             </div>
 
             {importStatusMsg && (
-              <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 p-4 text-xs font-medium text-emerald-800 dark:text-emerald-200">
+              <div className="rounded-xl bg-[var(--success-subtle)] border border-[var(--success)]/35 p-4 text-xs font-medium text-[var(--success)]">
                 {importStatusMsg}
               </div>
             )}
 
             {validationReport && (
-              <div className="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-[#11161D] p-5 space-y-4">
+              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)]/55 p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-sm font-semibold">
                     {validationReport.validForRealSimulation ? (
                       <>
-                        <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-                        <span className="text-emerald-700 dark:text-emerald-400">
+                        <CheckCircle2 className="w-5 h-5 text-[var(--success)]" />
+                        <span className="text-[var(--success)]">
                           Apto para Simulado Realista
                         </span>
                       </>
                     ) : (
                       <>
-                        <AlertCircle className="w-5 h-5 text-amber-600" />
-                        <span className="text-amber-700 dark:text-amber-400">
+                        <AlertCircle className="w-5 h-5 text-[var(--warning)]" />
+                        <span className="text-[var(--warning)]">
                           {validationReport.canImportWithWarnings
                             ? 'Importável com pendências (bloqueado para Simulado Realista)'
                             : 'Erros críticos impedem a importação'}
@@ -960,7 +1136,7 @@ export const MyStudyView: React.FC = () => {
                       </>
                     )}
                   </div>
-                  <span className="text-xs font-mono tabular-nums text-neutral-500">
+                  <span className="text-xs font-mono tabular-nums text-[var(--text-muted)]">
                     {validationReport.summary.parsedQuestions}/
                     {validationReport.summary.expectedQuestions} questões ·{' '}
                     {validationReport.duplicates.length} duplicatas
@@ -968,7 +1144,7 @@ export const MyStudyView: React.FC = () => {
                 </div>
 
                 {validationReport.errors.length > 0 && (
-                  <ul className="space-y-1 text-xs text-red-600 dark:text-red-400">
+                  <ul className="space-y-1 text-xs text-[var(--error)]">
                     {validationReport.errors.map((err, i) => (
                       <li key={i}>
                         [Erro · {err.code}] {err.message}
@@ -978,7 +1154,7 @@ export const MyStudyView: React.FC = () => {
                 )}
 
                 {validationReport.warnings.length > 0 && (
-                  <ul className="space-y-1 text-xs text-amber-700 dark:text-amber-300">
+                  <ul className="space-y-1 text-xs text-[var(--warning)]">
                     {validationReport.warnings.map((w, i) => (
                       <li key={i}>
                         [Aviso · {w.code}] {w.message}
@@ -988,7 +1164,7 @@ export const MyStudyView: React.FC = () => {
                 )}
 
                 {validationReport.incompleteQuestions.length > 0 && (
-                  <p className="text-xs text-neutral-600 dark:text-neutral-400">
+                  <p className="text-xs text-[var(--text-secondary)]">
                     Questões incompletas:{' '}
                     {validationReport.incompleteQuestions
                       .map((iq) => `Q${iq.questionNumber} (${iq.missingFields.join(', ')})`)
@@ -1000,19 +1176,19 @@ export const MyStudyView: React.FC = () => {
           </section>
 
           {/* Official Answer Key Batch Linking */}
-          <section className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#151B23] p-6 space-y-4">
+          <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="font-display text-base font-semibold text-neutral-900 dark:text-neutral-100 flex items-center gap-2">
-                  <CheckCircle2 className="w-5 h-5 text-blue-600" />
+                <h2 className="font-display text-base font-semibold text-[var(--text-primary)] flex items-center gap-2">
+                  <CheckCircle2 className="w-5 h-5 text-[var(--accent-text)]" />
                   Vincular Gabarito Oficial (JSON)
                 </h2>
-                <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">
+                <p className="text-xs text-[var(--text-muted)] mt-1">
                   Aplica um gabarito oficial definitivo a uma edição já carregada e recalcula retroativamente suas respostas e simulados anteriores.
                 </p>
               </div>
-              <label className="min-h-[42px] px-4 rounded-xl border border-neutral-200 dark:border-neutral-700 hover:bg-neutral-50 dark:hover:bg-neutral-800 text-xs font-medium flex items-center gap-2 cursor-pointer">
-                <Upload className="w-4 h-4" />
+              <label className="min-h-[40px] px-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-alt)] text-xs font-medium text-[var(--text-primary)] flex items-center gap-2 cursor-pointer transition-colors">
+                <Upload className="w-4 h-4 text-[var(--text-muted)]" />
                 Selecionar gabarito JSON
                 <input
                   type="file"
@@ -1029,33 +1205,70 @@ export const MyStudyView: React.FC = () => {
               rows={4}
               placeholder='{ "schemaVersion": "1.0", "examId": "ufrr-integral-2026", "sourceDocumentName": "Gabarito Definitivo UFRR 2026.pdf", "entries": [{ "originalNumber": 1, "correctLetter": "C" }] }'
               aria-label="JSON do pacote de gabarito oficial"
-              className="w-full rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-[#11161D] p-3.5 font-mono text-xs text-neutral-800 dark:text-neutral-200 focus:outline-none focus:ring-2 focus:ring-blue-600"
+              className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)]/55 p-3.5 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
             />
 
             <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
+              <Button
+                variant="primary"
+                size="md"
                 disabled={!answerKeyJson.trim()}
                 onClick={() => void handleApplyAnswerKeys()}
-                className="min-h-[44px] px-5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white text-xs font-medium"
               >
                 Vincular gabarito e recalcular desempenho
-              </button>
+              </Button>
             </div>
 
             {answerKeyMsg && (
-              <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 p-4 text-xs font-medium text-emerald-800 dark:text-emerald-200">
+              <div className="rounded-xl bg-[var(--success-subtle)] border border-[var(--success)]/35 p-4 text-xs font-medium text-[var(--success)]">
                 {answerKeyMsg}
               </div>
             )}
             {answerKeyErr && (
-              <div className="rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 p-4 text-xs font-medium text-red-700 dark:text-red-300">
+              <div className="rounded-xl bg-[var(--error-subtle)] border border-[var(--error)]/35 p-4 text-xs font-medium text-[var(--error)]">
                 {answerKeyErr}
               </div>
             )}
           </section>
         </div>
       )}
+
+      {/* Confirmation Dialogs (Notebook Delete & Destructive Backup Restore) */}
+      <ConfirmDialog
+        open={Boolean(notebookPendingDelete)}
+        onClose={() => setNotebookPendingDelete(null)}
+        onConfirm={handleConfirmDeleteNotebook}
+        tone="danger"
+        title="Excluir caderno personalizado?"
+        description={
+          notebookPendingDelete
+            ? `O caderno "${notebookPendingDelete.title}" (${notebookPendingDelete.questionIds.length} questões) será removido. As questões originais do banco e seu histórico de respostas permanecem intactos.`
+            : ''
+        }
+        confirmLabel="Excluir caderno"
+        cancelLabel="Cancelar"
+      />
+
+      <ConfirmDialog
+        open={Boolean(pendingRestorePayload)}
+        onClose={() => {
+          if (!restoreBusy) {
+            setPendingRestorePayload(null);
+            setPendingRestoreFilename('');
+          }
+        }}
+        onConfirm={handleConfirmRestore}
+        tone="danger"
+        busy={restoreBusy}
+        title="Sobrescrever todos os dados locais?"
+        description={
+          pendingRestorePayload
+            ? `O arquivo "${pendingRestoreFilename}" contém ${pendingRestorePayload.data.questionRecords.length} respostas, ${pendingRestorePayload.data.scratchpads?.length ?? 0} anotações e ${pendingRestorePayload.data.notebooks?.length ?? 0} cadernos. Confirmar substituirá os dados atuais deste dispositivo.`
+            : ''
+        }
+        confirmLabel="Sim, restaurar e sobrescrever"
+        cancelLabel="Cancelar"
+      />
     </div>
   );
 };

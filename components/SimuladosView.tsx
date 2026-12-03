@@ -3,11 +3,10 @@
 import React, { useMemo, useState } from 'react';
 import {
   ArrowLeft,
-  Calendar,
+  ArrowRight,
   CheckCircle2,
-  Clock,
-  FileText,
   Globe,
+  Layers,
   Lock,
   Play,
   SlidersHorizontal,
@@ -20,17 +19,27 @@ import {
 } from '@/lib/engine';
 import { scoreAttemptWithResolutions } from '@/lib/resolutions';
 import { useStudy } from '@/lib/study-store';
+import {
+  UNIVERSITY_PROFILES,
+  getHistoricalTierLabel,
+  resolveExamHistoricalTier,
+} from '@/lib/university-config';
 import type {
   ExamEdition,
   ForeignLanguageOption,
+  HistoricalTier,
   SimulationMode,
+  UniversityId,
 } from '@/lib/types';
+import { Button, EmptyState, SectionHeader, SegmentedTabs, Select } from './ui';
 
 const LANGUAGE_OPTIONS: ForeignLanguageOption[] = [
   'Inglês',
   'Espanhol',
   'Francês',
 ];
+
+const UNIVERSITY_IDS: UniversityId[] = ['UFRR', 'UNEMAT', 'UEMA'];
 
 export const SimuladosView: React.FC = () => {
   const {
@@ -51,10 +60,13 @@ export const SimuladosView: React.FC = () => {
     toggleFavorite,
     saveScratchpad,
     resolutionsById,
+    resolutionCoverage,
     questionRecords,
     markAttemptResolutionConsulted,
     setFocusedQuestionId,
     setActiveSection,
+    selectedUniversity,
+    setSelectedUniversity,
   } = useStudy();
 
   const [selectedExamId, setSelectedExamId] = useState<string | null>(null);
@@ -62,6 +74,7 @@ export const SimuladosView: React.FC = () => {
   const [selectedLanguage, setSelectedLanguage] =
     useState<ForeignLanguageOption>('Inglês');
   const [treinoMinutes, setTreinoMinutes] = useState<number>(60);
+  const [tierFilter, setTierFilter] = useState<'all' | HistoricalTier>('all');
   const [yearFilter, setYearFilter] = useState<string>('Todos');
   const [modalityFilter, setModalityFilter] = useState<string>('Todas');
   const [runnerAttemptId, setRunnerAttemptId] = useState<string | null>(null);
@@ -72,23 +85,30 @@ export const SimuladosView: React.FC = () => {
     return attempts.find((a) => a.id === targetId) ?? null;
   }, [attempts, resumeAttemptId, runnerAttemptId]);
 
+  const universityExams = useMemo(() => {
+    return exams.filter((e) => (e.universityId ?? 'UFRR') === selectedUniversity);
+  }, [exams, selectedUniversity]);
+
   const years = useMemo(() => {
-    const set = new Set(exams.map((e) => e.year));
+    const set = new Set(universityExams.map((e) => e.year));
     return Array.from(set).sort((a, b) => b - a);
-  }, [exams]);
+  }, [universityExams]);
 
   const modalities = useMemo(() => {
-    const set = new Set(exams.map((e) => e.modality));
+    const set = new Set(universityExams.map((e) => e.modality));
     return Array.from(set);
-  }, [exams]);
+  }, [universityExams]);
 
   const filteredExams = useMemo(() => {
-    return exams.filter((e) => {
+    return universityExams.filter((e) => {
+      const tier = e.historicalTier ?? resolveExamHistoricalTier(e.year);
+      if (tierFilter !== 'all' && tier !== tierFilter) return false;
       if (yearFilter !== 'Todos' && String(e.year) !== yearFilter) return false;
-      if (modalityFilter !== 'Todas' && e.modality !== modalityFilter) return false;
+      if (modalityFilter !== 'Todas' && e.modality !== modalityFilter)
+        return false;
       return true;
     });
-  }, [exams, modalityFilter, yearFilter]);
+  }, [modalityFilter, tierFilter, universityExams, yearFilter]);
 
   const selectedExam = useMemo(
     () => exams.find((e) => e.id === selectedExamId) ?? null,
@@ -116,7 +136,9 @@ export const SimuladosView: React.FC = () => {
           resolutionsById={resolutionsById}
           userRecords={questionRecords}
           defaultPalmRejection={palmRejectionDefault}
-          onPalmRejectionChange={(enabled) => void setPalmRejectionDefault(enabled)}
+          onPalmRejectionChange={(enabled) =>
+            void setPalmRejectionDefault(enabled)
+          }
           onUpdateAttempt={updateAttemptState}
           onFinalizeAttempt={finalizeAttempt}
           onToggleFavorite={toggleFavorite}
@@ -137,6 +159,33 @@ export const SimuladosView: React.FC = () => {
     }
   }
 
+  const getExamCoverageSummary = (exam: ExamEdition) => {
+    const loadedCount = questions.filter((q) => q.examId === exam.id).length;
+    const cov = resolutionCoverage.byEdition.find((b) => b.examId === exam.id);
+    if (!cov) {
+      return {
+        loadedCount,
+        verifiedCount: 0,
+        officialCount: 0,
+        annulledCount: 0,
+        pendingCount: loadedCount,
+      };
+    }
+    const verifiedCount =
+      cov.officialDefinitive +
+      cov.officialPreliminary +
+      cov.verifiedIndependent +
+      cov.annulled +
+      cov.divergences;
+    return {
+      loadedCount,
+      verifiedCount,
+      officialCount: cov.officialDefinitive + cov.officialPreliminary,
+      annulledCount: cov.annulled,
+      pendingCount: cov.pending,
+    };
+  };
+
   const getExamStats = (exam: ExamEdition) => {
     const examAttempts = attempts.filter((a) => a.examId === exam.id);
     const completed = examAttempts.filter(
@@ -155,7 +204,9 @@ export const SimuladosView: React.FC = () => {
         resolutionsById
       );
       if (live.gradedCount === 0) return max;
-      return max === null ? live.accuracyPercent : Math.max(max, live.accuracyPercent);
+      return max === null
+        ? live.accuracyPercent
+        : Math.max(max, live.accuracyPercent);
     }, null);
     const lastAttempt = examAttempts[0];
     return {
@@ -189,8 +240,11 @@ export const SimuladosView: React.FC = () => {
     ).length;
     const realEligibility = canStartRealExam(selectedExam, examQuestionsCount);
     const stats = getExamStats(selectedExam);
+    const coverage = getExamCoverageSummary(selectedExam);
     const canStartTreino = examQuestionsCount > 0;
-    const isPendingGabarito = selectedExam.answerKeyStatus === 'pending_gabarito';
+    const tier =
+      selectedExam.historicalTier ??
+      resolveExamHistoricalTier(selectedExam.year);
 
     const handleLaunch = async () => {
       if (selectedMode === 'real' && !realEligibility.allowed) return;
@@ -205,68 +259,86 @@ export const SimuladosView: React.FC = () => {
     };
 
     return (
-      <div className="mx-auto max-w-4xl space-y-6">
-        <button
-          type="button"
+      <div className="mx-auto max-w-4xl space-y-5">
+        <Button
+          variant="ghost"
+          size="sm"
           onClick={() => setSelectedExamId(null)}
-          className="min-h-[42px] px-3 rounded-xl text-sm font-medium text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 inline-flex items-center gap-2"
         >
           <ArrowLeft className="w-4 h-4" />
-          Voltar ao catálogo de simulados
-        </button>
+          <span>Voltar ao catálogo de simulados</span>
+        </Button>
 
-        <section className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#151B23] p-6 sm:p-8 space-y-6">
-          <div className="space-y-2 border-b border-neutral-100 dark:border-neutral-800 pb-5">
-            <p className="text-xs font-medium text-blue-700 dark:text-blue-400">
-              {selectedExam.edition} · {selectedExam.modality}
-              {selectedExam.isDemoFixture && ' · Fixture de Demonstração (não oficial)'}
+        <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-8 space-y-6">
+          <div className="space-y-2 border-b border-[var(--border-hairline)] pb-5">
+            <p className="text-xs font-medium text-[var(--accent-text)]">
+              {selectedExam.universityId ?? 'UFRR'} · {selectedExam.edition} ·{' '}
+              {selectedExam.modality} · {getHistoricalTierLabel(tier)}
             </p>
-            <h1 className="font-display text-2xl font-semibold text-neutral-900 dark:text-neutral-50">
+            <h1 className="font-display text-2xl font-semibold text-[var(--text-primary)]">
               {selectedExam.name}
             </h1>
-            <div className="flex flex-wrap items-center gap-4 pt-1 text-xs text-neutral-500 dark:text-neutral-400 tabular-nums">
-              <span>{selectedExam.totalQuestions} questões objetivas na prova</span>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-xs text-[var(--text-secondary)] tabular-nums">
+              <span>
+                {selectedExam.totalQuestions} questões aplicadas (63 gerais + 9 de idioma)
+              </span>
               <span aria-hidden="true">·</span>
-              <span>Duração oficial: {formatStudyTimeHuman(selectedExam.officialDurationSeconds)}</span>
+              <span>{coverage.loadedCount} questões no acervo</span>
               <span aria-hidden="true">·</span>
-              <span>{selectedExam.hasEssay ? 'Inclui Redação (Tema 1 e Tema 2)' : 'Sem redação'}</span>
+              <span>
+                Duração oficial:{' '}
+                {formatStudyTimeHuman(selectedExam.officialDurationSeconds)}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                {selectedExam.hasEssay
+                  ? 'Inclui Redação (Tema 1 e Tema 2)'
+                  : 'Sem redação'}
+              </span>
             </div>
           </div>
 
-          {/* Official vs Import Status Notice */}
           {!realEligibility.allowed ? (
-            <div className="rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/70 dark:bg-amber-950/30 p-4 flex items-start gap-3">
-              <Lock className="w-5 h-5 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div className="rounded-xl border border-[var(--warning)]/40 bg-[var(--warning-subtle)] p-4 flex items-start gap-3">
+              <Lock className="w-5 h-5 text-[var(--warning)] shrink-0 mt-0.5" />
               <div className="space-y-1 text-sm">
-                <p className="font-semibold text-amber-900 dark:text-amber-100">
+                <p className="font-semibold text-[var(--text-primary)]">
                   Prova oficial aguardando importação
                 </p>
-                <p className="text-xs text-amber-800 dark:text-amber-200/90 leading-relaxed">
+                <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
                   {realEligibility.reason}
                 </p>
               </div>
             </div>
-          ) : isPendingGabarito ? (
-            <div className="rounded-xl border border-blue-200 dark:border-blue-800/70 bg-blue-50/60 dark:bg-blue-950/30 p-4 flex items-start gap-3">
-              <Clock className="w-5 h-5 text-blue-700 dark:text-blue-400 shrink-0 mt-0.5" />
+          ) : (
+            <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)]/60 p-4 flex items-start gap-3">
+              <CheckCircle2 className="w-5 h-5 text-[var(--success)] shrink-0 mt-0.5" />
               <div className="space-y-1 text-sm">
-                <p className="font-semibold text-neutral-900 dark:text-neutral-100">
-                  Caderno oficial completo carregado · Gabarito oficial pendente de vínculo
+                <p className="font-semibold text-[var(--text-primary)] tabular-nums">
+                  Caderno completo pronto · {coverage.verifiedCount}/
+                  {coverage.loadedCount} questões com resolução revisada ou gabarito
                 </p>
-                <p className="text-xs text-neutral-600 dark:text-neutral-300 leading-relaxed">
-                  Você já pode realizar o simulado completo com cronômetro, cartão de respostas, redação e caneta. Suas respostas ficarão salvas e serão corrigidas automaticamente caso você importe o arquivo de gabarito oficial em Meu Estudo.
+                <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                  Ao finalizar o simulado, a correção considera{' '}
+                  {coverage.officialCount > 0
+                    ? `${coverage.officialCount} com gabarito oficial/preliminar vinculado e `
+                    : ''}
+                  resoluções independentes revisadas
+                  {coverage.pendingCount > 0
+                    ? `, restando ${coverage.pendingCount} ${coverage.pendingCount === 1 ? 'questão' : 'questões'} em verificação`
+                    : ''}
+                  . Para vincular gabarito oficial em lote, acesse Meu Estudo → Administração &amp; Integridade.
                 </p>
               </div>
             </div>
-          ) : null}
+          )}
 
-          {/* Rules & Subject Breakdown */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-3">
-              <h2 className="font-display text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+              <h2 className="font-display text-sm font-semibold text-[var(--text-primary)]">
                 Regras da edição
               </h2>
-              <ul className="space-y-2 text-sm text-neutral-600 dark:text-neutral-300">
+              <ul className="space-y-2 text-sm text-[var(--text-secondary)]">
                 {selectedExam.rulesSummary.map((rule, idx) => (
                   <li key={idx} className="leading-relaxed">
                     {idx + 1}. {rule}
@@ -274,27 +346,28 @@ export const SimuladosView: React.FC = () => {
                 ))}
               </ul>
               {selectedExam.scoringRulesNote && (
-                <p className="text-xs text-neutral-500 dark:text-neutral-400 pt-1">
+                <p className="text-xs text-[var(--text-muted)] pt-1">
                   {selectedExam.scoringRulesNote}
                 </p>
               )}
             </div>
 
             <div className="space-y-3">
-              <h2 className="font-display text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-                Distribuição por disciplina
+              <h2 className="font-display text-sm font-semibold text-[var(--text-primary)]">
+                Distribuição na prova aplicada ({selectedExam.totalQuestions} Q)
               </h2>
-              <div className="rounded-xl border border-neutral-200 dark:border-neutral-800 divide-y divide-neutral-100 dark:divide-neutral-800">
+              <div className="rounded-xl border border-[var(--border-hairline)] divide-y divide-[var(--border-hairline)]">
                 {selectedExam.subjectBreakdown.map((sb) => (
                   <div
                     key={sb.subject}
                     className="px-3.5 py-2 flex items-center justify-between text-xs"
                   >
-                    <span className="font-medium text-neutral-800 dark:text-neutral-200">
+                    <span className="font-medium text-[var(--text-primary)]">
                       {sb.subject}
                     </span>
-                    <span className="font-mono tabular-nums text-neutral-500">
-                      {sb.questionCount} {sb.questionCount === 1 ? 'questão' : 'questões'}
+                    <span className="tabular-nums text-[var(--text-muted)]">
+                      {sb.questionCount}{' '}
+                      {sb.questionCount === 1 ? 'questão' : 'questões'}
                     </span>
                   </div>
                 ))}
@@ -302,130 +375,106 @@ export const SimuladosView: React.FC = () => {
             </div>
           </div>
 
-          {/* Foreign Language Track Selector (Q64-Q72) */}
           {hasLanguageTracks && (
-            <div className="pt-4 border-t border-neutral-100 dark:border-neutral-800 flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-center gap-2 text-xs">
-                <Globe className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            <div className="pt-4 border-t border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-2.5 text-xs">
+                <Globe className="w-4 h-4 text-[var(--accent-text)] shrink-0" />
                 <div>
-                  <p className="font-semibold text-neutral-900 dark:text-neutral-100">
-                    Opção de Língua Estrangeira (Questões 64 a 72)
+                  <p className="font-semibold text-[var(--text-primary)]">
+                    Língua Estrangeira (Questões 64 a 72)
                   </p>
-                  <p className="text-neutral-500 dark:text-neutral-400">
-                    Escolha o idioma correspondente à sua inscrição na prova integral.
+                  <p className="text-[var(--text-muted)]">
+                    Selecione o idioma aplicado nesta tentativa de simulado.
                   </p>
                 </div>
               </div>
 
-              <div
-                role="radiogroup"
-                aria-label="Selecionar idioma da prova de Língua Estrangeira"
-                className="flex items-center gap-1 bg-neutral-100 dark:bg-[#10151C] p-1 rounded-xl"
-              >
-                {LANGUAGE_OPTIONS.map((lang) => (
-                  <button
-                    key={lang}
-                    type="button"
-                    role="radio"
-                    aria-checked={selectedLanguage === lang}
-                    onClick={() => setSelectedLanguage(lang)}
-                    className={`min-h-[38px] px-3.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
-                      selectedLanguage === lang
-                        ? 'bg-white dark:bg-[#1C232D] text-neutral-900 dark:text-neutral-100 shadow-sm'
-                        : 'text-neutral-600 dark:text-neutral-400'
-                    }`}
-                  >
-                    {lang}
-                  </button>
-                ))}
-              </div>
+              <SegmentedTabs
+                roleMode="radiogroup"
+                ariaLabel="Selecionar idioma da prova de Língua Estrangeira"
+                value={selectedLanguage}
+                onChange={(v) => setSelectedLanguage(v)}
+                items={LANGUAGE_OPTIONS.map((lang) => ({
+                  value: lang,
+                  label: lang,
+                }))}
+              />
             </div>
           )}
 
-          {/* Mode Selector & Primary Start Action */}
-          <div className="pt-4 border-t border-neutral-100 dark:border-neutral-800 space-y-4">
+          <div className="pt-4 border-t border-[var(--border-hairline)] space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-center gap-1 bg-neutral-100 dark:bg-[#10151C] p-1 rounded-xl">
-                <button
-                  type="button"
-                  onClick={() => setSelectedMode('real')}
-                  className={`min-h-[40px] px-4 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
-                    selectedMode === 'real'
-                      ? 'bg-white dark:bg-[#1C232D] text-neutral-900 dark:text-neutral-100 shadow-sm'
-                      : 'text-neutral-600 dark:text-neutral-400'
-                  }`}
-                >
-                  Simulado Realista
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSelectedMode('treino')}
-                  className={`min-h-[40px] px-4 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
-                    selectedMode === 'treino'
-                      ? 'bg-white dark:bg-[#1C232D] text-neutral-900 dark:text-neutral-100 shadow-sm'
-                      : 'text-neutral-600 dark:text-neutral-400'
-                  }`}
-                >
-                  Modo Treino (flexível)
-                </button>
-              </div>
+              <SegmentedTabs
+                roleMode="radiogroup"
+                ariaLabel="Selecionar modo do simulado"
+                value={selectedMode}
+                onChange={(v) => setSelectedMode(v)}
+                items={[
+                  { value: 'real', label: 'Simulado Realista' },
+                  { value: 'treino', label: 'Modo Treino (flexível)' },
+                ]}
+              />
 
               {selectedMode === 'treino' && (
-                <label className="flex items-center gap-2 text-xs text-neutral-600 dark:text-neutral-300">
-                  <SlidersHorizontal className="w-4 h-4 text-neutral-400" />
+                <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+                  <SlidersHorizontal className="w-4 h-4 text-[var(--text-muted)]" />
                   <span>Tempo referência (min):</span>
                   <input
                     type="number"
                     min={10}
                     max={360}
                     value={treinoMinutes}
-                    onChange={(e) => setTreinoMinutes(Math.max(10, Number(e.target.value) || 60))}
-                    className="w-20 min-h-[38px] rounded-lg border border-neutral-200 dark:border-neutral-700 bg-transparent px-2.5 font-mono tabular-nums text-neutral-900 dark:text-neutral-100"
+                    onChange={(e) =>
+                      setTreinoMinutes(Math.max(10, Number(e.target.value) || 60))
+                    }
+                    className="w-20 min-h-[38px] rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 font-mono tabular-nums text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
                   />
                 </label>
               )}
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-4">
-              <p className="text-xs text-neutral-500 dark:text-neutral-400">
+              <p className="text-xs text-[var(--text-muted)] max-w-lg leading-relaxed">
                 {selectedMode === 'real'
-                  ? 'Cronômetro regressivo sem pausa e término persistido. Ao encerrar o prazo, a prova é finalizada.'
-                  : 'Permite pausar o cronômetro e ajustar o ritmo de resolução.'}
+                  ? 'Cronômetro regressivo sem pausa e término persistido. Ao encerrar o prazo, a prova é finalizada automaticamente.'
+                  : 'Permite pausar o cronômetro e ajustar o ritmo de resolução sem perder seu rascunho.'}
               </p>
 
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2.5">
                 {stats.inProgress && (
-                  <button
-                    type="button"
+                  <Button
+                    variant="outline"
+                    size="lg"
                     onClick={() => setRunnerAttemptId(stats.inProgress!.id)}
-                    className="min-h-[48px] px-5 py-3 rounded-xl border border-blue-600 text-blue-700 dark:text-blue-400 text-sm font-medium whitespace-nowrap"
+                    className="border-[var(--accent)]/50 text-[var(--accent-text)]"
                   >
                     Retomar tentativa em curso
-                  </button>
+                  </Button>
                 )}
 
-                <button
-                  type="button"
+                <Button
+                  variant="primary"
+                  size="lg"
                   disabled={
-                    selectedMode === 'real' ? !realEligibility.allowed : !canStartTreino
+                    selectedMode === 'real'
+                      ? !realEligibility.allowed
+                      : !canStartTreino
                   }
                   onClick={() => void handleLaunch()}
-                  className="min-h-[48px] px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-40 disabled:pointer-events-none text-white text-sm font-medium flex items-center gap-2 transition-colors whitespace-nowrap"
                 >
                   <Play className="w-4 h-4" />
-                  Iniciar simulado
-                </button>
+                  <span>Iniciar simulado</span>
+                </Button>
               </div>
             </div>
           </div>
 
-          {/* Previous Attempts for this Edition */}
           {stats.completed.length > 0 && (
-            <div className="pt-4 border-t border-neutral-100 dark:border-neutral-800 space-y-3">
-              <h2 className="font-display text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+            <div className="pt-4 border-t border-[var(--border-hairline)] space-y-3">
+              <h2 className="font-display text-sm font-semibold text-[var(--text-primary)]">
                 Tentativas anteriores nesta edição
               </h2>
-              <div className="divide-y divide-neutral-100 dark:divide-neutral-800 rounded-xl border border-neutral-200 dark:border-neutral-800">
+              <div className="divide-y divide-[var(--border-hairline)] rounded-xl border border-[var(--border-hairline)]">
                 {stats.completed.map((att) => {
                   const attQuestions = getQuestionsForAttempt(
                     questions,
@@ -444,7 +493,7 @@ export const SimuladosView: React.FC = () => {
                       className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm"
                     >
                       <div>
-                        <p className="font-medium text-neutral-800 dark:text-neutral-200">
+                        <p className="font-medium text-[var(--text-primary)]">
                           {att.mode === 'real' ? 'Modo Realista' : 'Modo Treino'}
                           {att.selectedLanguage ? ` · ${att.selectedLanguage}` : ''} ·{' '}
                           {new Intl.DateTimeFormat('pt-BR', {
@@ -452,21 +501,24 @@ export const SimuladosView: React.FC = () => {
                             timeStyle: 'short',
                           }).format(new Date(att.finishedAt ?? att.startedAt))}
                         </p>
-                        <p className="text-xs text-neutral-500 font-mono tabular-nums">
+                        <p className="text-xs text-[var(--text-muted)] tabular-nums mt-0.5">
                           {isPending
                             ? `${live.answeredCount}/${live.totalQuestions} respondidas (em verificação)`
                             : `${live.correctCount}/${live.gradedCount} acertos (${live.accuracyPercent}%)`}
                           {' · '}
-                          {formatStudyTimeHuman(att.elapsedSeconds)}
+                          <span className="font-mono">
+                            {formatStudyTimeHuman(att.elapsedSeconds)}
+                          </span>
                         </p>
                       </div>
-                      <button
-                        type="button"
+                      <Button
+                        variant="ghost"
+                        size="sm"
                         onClick={() => setRunnerAttemptId(att.id)}
-                        className="min-h-[38px] px-3 rounded-lg text-xs font-medium text-blue-700 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40"
+                        className="text-[var(--accent-text)]"
                       >
                         Ver resultado
-                      </button>
+                      </Button>
                     </div>
                   );
                 })}
@@ -478,163 +530,277 @@ export const SimuladosView: React.FC = () => {
     );
   }
 
+  const activeProfile = UNIVERSITY_PROFILES[selectedUniversity];
+
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-neutral-900 dark:text-neutral-50">
-            Simulados e Provas UFRR
-          </h1>
-          <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-1">
-            Edições oficiais 2022–2026 reconstruídas integralmente com experiência fiel à Prova Integral.
-          </p>
-        </div>
-
-        {/* Filter Controls */}
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            aria-label="Filtrar simulados por ano"
-            value={yearFilter}
-            onChange={(e) => setYearFilter(e.target.value)}
-            className="min-h-[42px] rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#151B23] px-3 text-xs font-medium text-neutral-800 dark:text-neutral-200"
-          >
-            <option value="Todos">Todos os anos</option>
-            {years.map((y) => (
-              <option key={y} value={String(y)}>
-                {y}
-              </option>
-            ))}
-          </select>
-
-          <select
-            aria-label="Filtrar simulados por modalidade"
-            value={modalityFilter}
-            onChange={(e) => setModalityFilter(e.target.value)}
-            className="min-h-[42px] rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#151B23] px-3 text-xs font-medium text-neutral-800 dark:text-neutral-200"
-          >
-            <option value="Todas">Todas as modalidades</option>
-            {modalities.map((m) => (
-              <option key={m} value={m}>
-                {m}
-              </option>
-            ))}
-          </select>
-        </div>
-      </header>
+    <div className="mx-auto max-w-7xl space-y-6">
+      <SectionHeader
+        eyebrow="Catálogo de provas oficiais"
+        title={`Simulados e Provas · ${activeProfile.shortName}`}
+        description={activeProfile.strategicRoleNote}
+        actions={
+          <SegmentedTabs
+            ariaLabel="Selecionar banca universitária"
+            value={selectedUniversity}
+            onChange={(v) => {
+              setSelectedUniversity(v as UniversityId);
+              setYearFilter('Todos');
+              setModalityFilter('Todas');
+              setTierFilter('all');
+            }}
+            items={UNIVERSITY_IDS.map((uId) => {
+              const prof = UNIVERSITY_PROFILES[uId];
+              const count = exams.filter(
+                (e) => (e.universityId ?? 'UFRR') === uId
+              ).length;
+              return {
+                value: uId,
+                label:
+                  count > 0
+                    ? `${prof.shortName} (${count})`
+                    : `${prof.shortName} · Previsto`,
+              };
+            })}
+          />
+        }
+      />
 
       {/* Active In-Progress Banner */}
       {activeAttempt && (
-        <div className="rounded-2xl border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/30 p-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="rounded-2xl border border-[var(--accent)]/35 bg-[var(--accent-subtle)] p-5 flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-0.5">
-            <p className="text-xs font-semibold text-blue-700 dark:text-blue-300">
+            <p className="text-xs font-semibold text-[var(--accent-text)]">
               Tentativa em andamento recuperada
             </p>
-            <p className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-              {activeAttempt.examName} ({activeAttempt.mode === 'real' ? 'Modo Realista' : 'Modo Treino'}
-              {activeAttempt.selectedLanguage ? ` · ${activeAttempt.selectedLanguage}` : ''})
+            <p className="text-sm font-semibold text-[var(--text-primary)]">
+              {activeAttempt.examName} (
+              {activeAttempt.mode === 'real' ? 'Modo Realista' : 'Modo Treino'}
+              {activeAttempt.selectedLanguage
+                ? ` · ${activeAttempt.selectedLanguage}`
+                : ''}
+              )
             </p>
           </div>
-          <button
-            type="button"
+          <Button
+            variant="primary"
+            size="md"
             onClick={() => setRunnerAttemptId(activeAttempt.id)}
-            className="min-h-[44px] px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium whitespace-nowrap"
           >
             Retomar prova agora
-          </button>
+          </Button>
         </div>
       )}
 
-      {/* Exam Catalog Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        {filteredExams.map((exam) => {
-          const stats = getExamStats(exam);
-          const loadedCount = questions.filter((q) => q.examId === exam.id).length;
-          const isReadyForReal =
-            exam.importStatus === 'validated' || exam.importStatus === 'demo_fixture';
-          const isPendingKey = exam.answerKeyStatus === 'pending_gabarito';
+      {/* Honest Roadmap State for Planned Universities (UNEMAT / UEMA) */}
+      {universityExams.length === 0 ? (
+        <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-8 space-y-4">
+          <div className="flex items-start gap-3">
+            <Layers className="w-5 h-5 text-[var(--accent-text)] shrink-0 mt-0.5" />
+            <div className="space-y-1.5">
+              <h2 className="font-display text-lg font-semibold text-[var(--text-primary)]">
+                {activeProfile.fullName} — Aguardando importação oficial
+              </h2>
+              <p className="text-sm text-[var(--text-secondary)] leading-relaxed max-w-2xl">
+                {activeProfile.plannedPeriodLabel}. Nenhuma prova falsa é exibida aqui: regras específicas de caderno, pesos e gabaritos serão habilitados somente após a importação de pacotes JSON oficiais validados.
+              </p>
+            </div>
+          </div>
 
-          return (
-            <article
-              key={exam.id}
-              className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#151B23] p-6 flex flex-col justify-between gap-5"
+          <div className="flex flex-wrap items-center gap-3 pt-2">
+            <Button
+              variant="primary"
+              size="md"
+              onClick={() => setSelectedUniversity('UFRR')}
             >
-              <div className="space-y-3">
-                <div className="flex items-center justify-between gap-2 text-xs text-neutral-500 dark:text-neutral-400">
-                  <span>
-                    {exam.year} · {exam.modality}
-                    {exam.isDemoFixture && ' · Fixture Isolada'}
-                  </span>
-                  <span className="font-medium text-neutral-700 dark:text-neutral-300">
-                    {stats.statusLabel}
-                  </span>
-                </div>
+              <span>Voltar às provas ativas da UFRR</span>
+              <ArrowRight className="w-4 h-4" />
+            </Button>
+            <Button
+              variant="outline"
+              size="md"
+              onClick={() => setActiveSection('meu-estudo')}
+            >
+              <span>Importar pacote em Administração</span>
+            </Button>
+          </div>
+        </section>
+      ) : (
+        <>
+          {/* Filter Controls Bar */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <SegmentedTabs
+              ariaLabel="Filtrar por bloco histórico"
+              value={tierFilter}
+              onChange={(v) => setTierFilter(v as 'all' | HistoricalTier)}
+              items={[
+                { value: 'all', label: `Todas (${universityExams.length})` },
+                { value: 'nucleo_obrigatorio', label: 'Núcleo 2020–2027' },
+                { value: 'complementar', label: 'Complementares' },
+              ]}
+            />
 
-                <h2 className="font-display text-lg font-semibold text-neutral-900 dark:text-neutral-50">
-                  {exam.name}
-                </h2>
-
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-neutral-600 dark:text-neutral-300 tabular-nums">
-                  <span className="flex items-center gap-1.5">
-                    <FileText className="w-3.5 h-3.5 text-neutral-400" />
-                    {exam.totalQuestions} questões
-                  </span>
-                  <span className="flex items-center gap-1.5">
-                    <Clock className="w-3.5 h-3.5 text-neutral-400" />
-                    {formatStudyTimeHuman(exam.officialDurationSeconds)}
-                  </span>
-                  <span>
-                    {exam.subjectBreakdown.length} disciplinas
-                  </span>
-                  <span>{exam.hasEssay ? 'Com redação' : 'Objetiva'}</span>
-                </div>
-
-                <div className="pt-2 border-t border-neutral-100 dark:border-neutral-800 flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-500 dark:text-neutral-400">
-                  <span className="flex items-center gap-1.5">
-                    {isReadyForReal ? (
-                      <>
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                        {exam.isDemoFixture
-                          ? 'Pronto para testar simulado e redação'
-                          : isPendingKey
-                            ? `${loadedCount} questões importadas · Gabarito pendente`
-                            : `${loadedCount} questões validadas`}
-                      </>
-                    ) : (
-                      <>
-                        <Lock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                        Aguardando importação
-                      </>
-                    )}
-                  </span>
-
-                  <span className="font-mono tabular-nums">
-                    {stats.bestScore !== null
-                      ? `Melhor: ${stats.bestScore}%`
-                      : stats.lastDate
-                        ? `Última: ${stats.lastDate}`
-                        : 'Sem tentativas'}
-                  </span>
-                </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="w-36">
+                <Select
+                  ariaLabel="Filtrar simulados por ano"
+                  value={yearFilter}
+                  onChange={setYearFilter}
+                  options={[
+                    { value: 'Todos', label: 'Todos os anos' },
+                    ...years.map((y) => ({
+                      value: String(y),
+                      label: `Ano ${y}`,
+                    })),
+                  ]}
+                />
               </div>
 
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-xs text-neutral-500 flex items-center gap-1">
-                  <Calendar className="w-3.5 h-3.5" />
-                  Edição {exam.edition}
-                </span>
+              <div className="w-48">
+                <Select
+                  ariaLabel="Filtrar simulados por modalidade"
+                  value={modalityFilter}
+                  onChange={setModalityFilter}
+                  align="right"
+                  options={[
+                    { value: 'Todas', label: 'Todas as modalidades' },
+                    ...modalities.map((m) => ({ value: m, label: m })),
+                  ]}
+                />
+              </div>
+            </div>
+          </div>
 
-                <button
-                  type="button"
-                  onClick={() => setSelectedExamId(exam.id)}
-                  className="min-h-[44px] px-4 py-2 rounded-xl bg-neutral-900 dark:bg-blue-600 hover:bg-neutral-800 dark:hover:bg-blue-700 text-white text-xs font-medium transition-colors whitespace-nowrap"
+          {/* Scalable Editorial Rows (designed for 5–33+ editions cleanly) */}
+          {filteredExams.length === 0 ? (
+            <EmptyState
+              title="Nenhuma edição corresponde ao filtro selecionado"
+              description="Ajuste o bloco histórico, ano ou modalidade para visualizar as provas disponíveis."
+              action={
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setYearFilter('Todos');
+                    setModalityFilter('Todas');
+                    setTierFilter('all');
+                  }}
                 >
-                  Abrir detalhes
-                </button>
+                  Limpar filtros
+                </Button>
+              }
+            />
+          ) : (
+            <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] overflow-hidden">
+              <div className="hidden md:grid grid-cols-12 gap-4 px-5 py-3 border-b border-[var(--border-hairline)] bg-[var(--bg-surface-alt)]/50 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">
+                <div className="col-span-4">Edição</div>
+                <div className="col-span-3">Estrutura</div>
+                <div className="col-span-3">Verificação &amp; status</div>
+                <div className="col-span-2 text-right">Ação</div>
               </div>
-            </article>
-          );
-        })}
-      </div>
+
+              <ul className="divide-y divide-[var(--border-hairline)]">
+                {filteredExams.map((exam) => {
+                  const stats = getExamStats(exam);
+                  const coverage = getExamCoverageSummary(exam);
+                  const isReadyForReal =
+                    exam.importStatus === 'validated' ||
+                    exam.importStatus === 'demo_fixture';
+                  const tier =
+                    exam.historicalTier ?? resolveExamHistoricalTier(exam.year);
+
+                  return (
+                    <li
+                      key={exam.id}
+                      className="px-5 py-4 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-4 items-center hover:bg-[var(--bg-surface-alt)]/35 transition-colors"
+                    >
+                      {/* Edition + Modality */}
+                      <div className="md:col-span-4 min-w-0 space-y-0.5">
+                        <div className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
+                          <span>
+                            {exam.universityId ?? 'UFRR'} · {exam.year}
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span>{exam.modality}</span>
+                        </div>
+                        <h2 className="font-display text-base font-semibold text-[var(--text-primary)] truncate">
+                          {exam.name}
+                        </h2>
+                        <p className="text-[11px] text-[var(--text-muted)]">
+                          {getHistoricalTierLabel(tier)}
+                        </p>
+                      </div>
+
+                      {/* Structure */}
+                      <div className="md:col-span-3 text-xs text-[var(--text-secondary)] space-y-1 tabular-nums">
+                        <p>
+                          <span className="font-medium text-[var(--text-primary)]">
+                            {exam.totalQuestions} aplicadas
+                          </span>{' '}
+                          ({coverage.loadedCount} acervo)
+                        </p>
+                        <p className="text-[var(--text-muted)]">
+                          <span className="font-mono">
+                            {formatStudyTimeHuman(exam.officialDurationSeconds)}
+                          </span>{' '}
+                          · {exam.hasEssay ? 'Com redação' : 'Objetiva'}
+                        </p>
+                      </div>
+
+                      {/* Coverage & User Status */}
+                      <div className="md:col-span-3 text-xs space-y-1 tabular-nums">
+                        <p className="flex items-center gap-1.5 text-[var(--text-secondary)]">
+                          {isReadyForReal ? (
+                            <>
+                              <CheckCircle2 className="w-3.5 h-3.5 text-[var(--success)] shrink-0" />
+                              <span>
+                                {coverage.verifiedCount}/{coverage.loadedCount} revisadas
+                                {coverage.pendingCount > 0
+                                  ? ` · ${coverage.pendingCount} pendentes`
+                                  : ''}
+                              </span>
+                            </>
+                          ) : (
+                            <>
+                              <Lock className="w-3.5 h-3.5 text-[var(--warning)] shrink-0" />
+                              <span>Aguardando importação</span>
+                            </>
+                          )}
+                        </p>
+                        <p
+                          className={
+                            stats.inProgress
+                              ? 'text-[var(--accent-text)] font-medium'
+                              : stats.completed.length > 0
+                                ? 'text-[var(--success)] font-medium'
+                                : 'text-[var(--text-muted)]'
+                          }
+                        >
+                          {stats.statusLabel}
+                          {stats.bestScore !== null
+                            ? ` · Melhor: ${stats.bestScore}%`
+                            : ''}
+                        </p>
+                      </div>
+
+                      {/* Action */}
+                      <div className="md:col-span-2 flex md:justify-end">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => setSelectedExamId(exam.id)}
+                        >
+                          <span>Abrir</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </Button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 };

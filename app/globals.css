@@ -10,42 +10,79 @@
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
+:root {
+  --bg-canvas: #F7F8FA;
+  --bg-sidebar: #F1F3F6;
+  --bg-surface: #FFFFFF;
+  --bg-surface-alt: #EEF1F5;
+  --bg-elevated: #FFFFFF;
+  --border-hairline: #E3E7EE;
+  --border-strong: #C7CFD9;
+  --text-primary: #12161E;
+  --text-secondary: #475162;
+  --text-muted: #636E80;
+  --accent: #355CE0;
+  --accent-solid: #355CE0;
+  --accent-hover: #2A4CC4;
+  --accent-subtle: rgba(53, 92, 224, 0.085);
+  --accent-text: #294BC4;
+  --success: #168457;
+  --success-subtle: rgba(22, 132, 87, 0.095);
+  --error: #C43746;
+  --error-subtle: rgba(196, 55, 70, 0.095);
+  --warning: #A86F10;
+  --warning-subtle: rgba(168, 111, 16, 0.10);
+  --shadow-popover: 0 12px 32px -8px rgba(18, 22, 30, 0.12), 0 2px 8px -2px rgba(18, 22, 30, 0.05);
+}
+
+html.dark {
+  --bg-canvas: #101216;
+  --bg-sidebar: #14171C;
+  --bg-surface: #181C22;
+  --bg-surface-alt: #1D2229;
+  --bg-elevated: #20252D;
+  --border-hairline: #292F39;
+  --border-strong: #39414E;
+  --text-primary: #F2F4F8;
+  --text-secondary: #A9B2BF;
+  --text-muted: #8792A3;
+  --accent: #8197F7;
+  --accent-solid: #4E6BE8;
+  --accent-hover: #5E7AF0;
+  --accent-subtle: rgba(129, 151, 247, 0.13);
+  --accent-text: #9AB0FF;
+  --success: #46BA8C;
+  --success-subtle: rgba(70, 186, 140, 0.12);
+  --error: #E57580;
+  --error-subtle: rgba(229, 117, 128, 0.12);
+  --warning: #D8AD65;
+  --warning-subtle: rgba(216, 173, 101, 0.12);
+  --shadow-popover: 0 16px 40px -8px rgba(0, 0, 0, 0.52), 0 4px 12px -2px rgba(0, 0, 0, 0.34);
+}
+
 @layer base {
   html {
     font-family: var(--font-sans);
     -webkit-tap-highlight-color: transparent;
     scroll-behavior: smooth;
-    background-color: #FAF9F6;
-  }
-
-  html.dark {
-    background-color: #0D1117;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
   }
 
   html:fullscreen,
   html:-webkit-full-screen {
-    background-color: #FAF9F6;
+    background-color: var(--bg-canvas);
     width: 100%;
     height: 100%;
     overflow-y: auto;
   }
 
-  html.dark:fullscreen,
-  html.dark:-webkit-full-screen {
-    background-color: #0D1117;
-  }
-
   body {
-    background-color: #FAF9F6;
-    color: #111827;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
     min-height: 100vh;
     min-height: 100dvh;
     overflow-x: hidden;
-  }
-
-  html.dark body {
-    background-color: #0D1117;
-    color: #F3F4F6;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -62,6 +99,10 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.katex {
+  color: inherit;
 }
 
 .katex-display {

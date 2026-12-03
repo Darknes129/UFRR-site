@@ -349,19 +349,19 @@ const PenCanvasInner: React.FC<PenCanvasProps> = ({
   };
 
   return (
-    <div className="flex flex-col rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#151B23] overflow-hidden">
-      {/* Toolbar tailored for Pen & Touch (min 44px touch targets) */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/80 dark:bg-[#11161D] px-3 py-2">
+    <div className="flex flex-col rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] overflow-hidden">
+      {/* Toolbar tailored for Pen & Touch (min 40px touch targets) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--bg-surface-alt)]/75 px-3 py-2">
         <div className="flex flex-wrap items-center gap-1">
           <button
             type="button"
             onClick={() => setTool('pen')}
             aria-label="Ferramenta Caneta"
             aria-pressed={tool === 'pen'}
-            className={`min-h-[40px] px-3 rounded-xl text-xs font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
+            className={`min-h-[38px] px-3 rounded-xl text-xs font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
               tool === 'pen'
-                ? 'bg-neutral-900 text-white dark:bg-blue-600'
-                : 'text-neutral-700 dark:text-neutral-300 hover:bg-neutral-200/70 dark:hover:bg-neutral-800'
+                ? 'bg-[var(--accent)] text-white'
+                : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]'
             }`}
           >
             <PenTool className="w-4 h-4" />
@@ -373,10 +373,10 @@ const PenCanvasInner: React.FC<PenCanvasProps> = ({
             onClick={() => setTool('highlighter')}
             aria-label="Ferramenta Marca-texto"
             aria-pressed={tool === 'highlighter'}
-            className={`min-h-[40px] px-3 rounded-xl text-xs font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
+            className={`min-h-[38px] px-3 rounded-xl text-xs font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
               tool === 'highlighter'
                 ? 'bg-amber-500 text-neutral-950'
-                : 'text-neutral-700 dark:text-neutral-300 hover:bg-neutral-200/70 dark:hover:bg-neutral-800'
+                : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]'
             }`}
           >
             <Highlighter className="w-4 h-4" />
@@ -388,10 +388,10 @@ const PenCanvasInner: React.FC<PenCanvasProps> = ({
             onClick={() => setTool('eraser')}
             aria-label="Ferramenta Borracha"
             aria-pressed={tool === 'eraser'}
-            className={`min-h-[40px] px-3 rounded-xl text-xs font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
+            className={`min-h-[38px] px-3 rounded-xl text-xs font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
               tool === 'eraser'
-                ? 'bg-neutral-900 text-white dark:bg-blue-600'
-                : 'text-neutral-700 dark:text-neutral-300 hover:bg-neutral-200/70 dark:hover:bg-neutral-800'
+                ? 'bg-[var(--accent)] text-white'
+                : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]'
             }`}
           >
             <Eraser className="w-4 h-4" />
@@ -414,10 +414,10 @@ const PenCanvasInner: React.FC<PenCanvasProps> = ({
                   }}
                   aria-label={`Cor ${swatch.label}`}
                   aria-pressed={active}
-                  className={`w-7 h-7 rounded-full border transition-transform flex items-center justify-center ${
+                  className={`w-6 h-6 rounded-full border transition-transform flex items-center justify-center ${
                     active
-                      ? 'scale-110 ring-2 ring-blue-600 ring-offset-2 dark:ring-offset-[#11161D] border-transparent'
-                      : 'border-neutral-300 dark:border-neutral-700'
+                      ? 'scale-110 ring-2 ring-[var(--accent)] ring-offset-2 ring-offset-[var(--bg-surface-alt)] border-transparent'
+                      : 'border-[var(--border-strong)]'
                   }`}
                   style={{ backgroundColor: swatch.value }}
                 />
@@ -425,7 +425,7 @@ const PenCanvasInner: React.FC<PenCanvasProps> = ({
             })}
           </div>
 
-          <div className="flex items-center gap-1 border-l border-neutral-200 dark:border-neutral-800 pl-2">
+          <div className="flex items-center gap-1 border-l border-[var(--border-hairline)] pl-2">
             {STROKE_WIDTHS.map((w) => (
               <button
                 key={w.label}
@@ -433,10 +433,10 @@ const PenCanvasInner: React.FC<PenCanvasProps> = ({
                 onClick={() => setBaseWidth(w.value)}
                 aria-label={`Espessura ${w.label}`}
                 aria-pressed={baseWidth === w.value}
-                className={`min-h-[36px] px-2.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                className={`min-h-[34px] px-2.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                   baseWidth === w.value
-                    ? 'bg-neutral-200 dark:bg-neutral-700 text-neutral-900 dark:text-white'
-                    : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800'
+                    ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] border border-[var(--border-hairline)] shadow-xs'
+                    : 'text-[var(--text-muted)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 {w.label}
@@ -453,10 +453,10 @@ const PenCanvasInner: React.FC<PenCanvasProps> = ({
             aria-label="Alternar rejeição de palma (apenas caneta)"
             aria-pressed={palmRejection}
             title="Quando ativo, ignora toques com os dedos na área de escrita para apoiar a mão"
-            className={`min-h-[40px] px-2.5 rounded-xl text-xs font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
+            className={`min-h-[38px] px-2.5 rounded-xl text-xs font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
               palmRejection
-                ? 'bg-blue-600/12 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300'
-                : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-200/60 dark:hover:bg-neutral-800'
+                ? 'bg-[var(--accent-subtle)] text-[var(--accent-text)]'
+                : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface)]'
             }`}
           >
             <Hand className="w-4 h-4" />
@@ -469,18 +469,18 @@ const PenCanvasInner: React.FC<PenCanvasProps> = ({
                 type="button"
                 onClick={() => setZoom((z) => Math.max(0.85, Math.round((z - 0.15) * 100) / 100))}
                 aria-label="Reduzir zoom da folha"
-                className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-neutral-600 dark:text-neutral-300 hover:bg-neutral-200/60 dark:hover:bg-neutral-800"
+                className="min-h-[38px] min-w-[38px] rounded-xl flex items-center justify-center text-[var(--text-secondary)] hover:bg-[var(--bg-surface)]"
               >
                 <ZoomOut className="w-4 h-4" />
               </button>
-              <span className="text-xs font-mono tabular-nums text-neutral-500 px-1">
+              <span className="text-xs font-mono tabular-nums text-[var(--text-muted)] px-1">
                 {Math.round(zoom * 100)}%
               </span>
               <button
                 type="button"
                 onClick={() => setZoom((z) => Math.min(1.6, Math.round((z + 0.15) * 100) / 100))}
                 aria-label="Ampliar zoom da folha"
-                className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-neutral-600 dark:text-neutral-300 hover:bg-neutral-200/60 dark:hover:bg-neutral-800"
+                className="min-h-[38px] min-w-[38px] rounded-xl flex items-center justify-center text-[var(--text-secondary)] hover:bg-[var(--bg-surface)]"
               >
                 <ZoomIn className="w-4 h-4" />
               </button>
@@ -492,7 +492,7 @@ const PenCanvasInner: React.FC<PenCanvasProps> = ({
             onClick={handleUndo}
             disabled={strokes.length === 0}
             aria-label="Desfazer traço"
-            className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-neutral-600 dark:text-neutral-300 hover:bg-neutral-200/60 dark:hover:bg-neutral-800 disabled:opacity-35"
+            className="min-h-[38px] min-w-[38px] rounded-xl flex items-center justify-center text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] disabled:opacity-35"
           >
             <Undo2 className="w-4 h-4" />
           </button>
@@ -501,7 +501,7 @@ const PenCanvasInner: React.FC<PenCanvasProps> = ({
             onClick={handleRedo}
             disabled={redoStack.length === 0}
             aria-label="Refazer traço"
-            className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-neutral-600 dark:text-neutral-300 hover:bg-neutral-200/60 dark:hover:bg-neutral-800 disabled:opacity-35"
+            className="min-h-[38px] min-w-[38px] rounded-xl flex items-center justify-center text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] disabled:opacity-35"
           >
             <Redo2 className="w-4 h-4" />
           </button>
@@ -510,7 +510,7 @@ const PenCanvasInner: React.FC<PenCanvasProps> = ({
             onClick={handleClear}
             disabled={strokes.length === 0}
             aria-label="Limpar rascunho"
-            className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 disabled:opacity-35"
+            className="min-h-[38px] min-w-[38px] rounded-xl flex items-center justify-center text-[var(--error)] hover:bg-[var(--error-subtle)] disabled:opacity-35"
           >
             <Trash2 className="w-4 h-4" />
           </button>
@@ -520,7 +520,7 @@ const PenCanvasInner: React.FC<PenCanvasProps> = ({
       {/* Drawing Surface */}
       <div
         ref={containerRef}
-        className={`relative w-full overflow-auto bg-[#FFFEFB] dark:bg-[#10151C] ${minHeightClass}`}
+        className={`relative w-full overflow-auto bg-[var(--bg-surface)] ${minHeightClass}`}
       >
         <div
           className="relative mx-auto origin-top-left"
@@ -567,7 +567,7 @@ const PenCanvasInner: React.FC<PenCanvasProps> = ({
       </div>
 
       {/* Subtle footer metadata */}
-      <div className="flex items-center justify-between border-t border-neutral-200 dark:border-neutral-800 px-3 py-1.5 text-xs text-neutral-500 dark:text-neutral-400">
+      <div className="flex items-center justify-between border-t border-[var(--border-hairline)] bg-[var(--bg-surface-alt)]/40 px-3 py-1.5 text-xs text-[var(--text-muted)]">
         <span>
           {strokes.length === 0
             ? 'Superfície pronta para escrita com caneta ou mouse'

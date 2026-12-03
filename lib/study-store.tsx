@@ -20,6 +20,8 @@ import {
 import { getQuestionsForAttempt, isAttemptExpired } from './engine';
 import type {
   AlternativeLetter,
+  BankTrainingMode,
+  ErrorCauseTag,
   ExamAttempt,
   ExamEdition,
   ForeignLanguageOption,
@@ -31,11 +33,18 @@ import type {
   SharedText,
   SimulationMode,
   StudyNotebook,
+  SubjectName,
   TransferAttemptRecord,
+  UniversityId,
   UserQuestionFlags,
   QuestionResolution,
   ResolutionCoverageSummary,
 } from './types';
+import {
+  computeDashboardMetrics,
+  resolveAutonomyBucket,
+  type DashboardMetrics,
+} from './analytics';
 import {
   commitBatchAnswerKeyUpdate,
   commitImportedExamData,
@@ -53,7 +62,6 @@ import {
   setMetaValue,
   type BackupPayload,
 } from './db';
-import { computeDashboardMetrics, type DashboardMetrics } from './analytics';
 import {
   buildAdaptiveStudySummary,
   type AdaptiveStudySummary,
@@ -75,12 +83,20 @@ export type AppSection =
   | 'desempenho'
   | 'meu-estudo';
 
+export interface FocusedBankPreset {
+  subject?: SubjectName | 'Todas';
+  topic?: string | 'Todos';
+  trainingMode?: BankTrainingMode;
+}
+
 interface StudyContextValue {
   isReady: boolean;
   theme: 'light' | 'dark';
   toggleTheme: () => void;
   activeSection: AppSection;
   setActiveSection: (s: AppSection) => void;
+  selectedUniversity: UniversityId;
+  setSelectedUniversity: (u: UniversityId) => void;
   exams: ExamEdition[];
   questions: Question[];
   sharedTexts: SharedText[];
@@ -101,8 +117,12 @@ interface StudyContextValue {
     question: Question,
     selectedLetter: AlternativeLetter,
     timeSpentMs: number,
-    options?: { resolutionConsulted?: boolean }
+    options?: { resolutionConsulted?: boolean; errorCauseTag?: ErrorCauseTag }
   ) => Promise<QuestionAnswerRecord>;
+  updateRecordErrorCause: (
+    recordId: string,
+    errorCauseTag: ErrorCauseTag
+  ) => Promise<void>;
   saveTransferAttempt: (record: TransferAttemptRecord) => Promise<void>;
   markAttemptResolutionConsulted: (
     attemptId: string,
@@ -140,6 +160,8 @@ interface StudyContextValue {
   setFocusedQuestionId: (id: string | null) => void;
   focusedNotebookId: string | null;
   setFocusedNotebookId: (id: string | null) => void;
+  focusedBankPreset: FocusedBankPreset | null;
+  setFocusedBankPreset: (preset: FocusedBankPreset | null) => void;
 }
 
 const StudyContext = createContext<StudyContextValue | null>(null);
@@ -169,6 +191,8 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
   const [resumeAttemptId, setResumeAttemptId] = useState<string | null>(null);
   const [focusedQuestionId, setFocusedQuestionId] = useState<string | null>(null);
   const [focusedNotebookId, setFocusedNotebookId] = useState<string | null>(null);
+  const [focusedBankPreset, setFocusedBankPreset] = useState<FocusedBankPreset | null>(null);
+  const [selectedUniversity, setSelectedUniversity] = useState<UniversityId>('UFRR');
 
   // Sync theme on mount & toggle
   useEffect(() => {
@@ -343,12 +367,17 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
     [questions, questionRecords]
   );
 
+  const questionRecordsRef = React.useRef<QuestionAnswerRecord[]>(questionRecords);
+  useEffect(() => {
+    questionRecordsRef.current = questionRecords;
+  }, [questionRecords]);
+
   const recordBankAnswer = useCallback(
     async (
       question: Question,
       selectedLetter: AlternativeLetter,
       timeSpentMs: number,
-      options?: { resolutionConsulted?: boolean }
+      options?: { resolutionConsulted?: boolean; errorCauseTag?: ErrorCauseTag }
     ) => {
       const resolution = RESOLUTIONS_BY_QUESTION_ID[question.id] ?? null;
       const ev = evaluateQuestionWithResolution(
@@ -356,9 +385,14 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
         question,
         resolution
       );
-      const record: QuestionAnswerRecord = {
+      const priorForQ = questionRecordsRef.current
+        .filter((r) => r.questionId === question.id)
+        .sort((a, b) => a.answeredAt.localeCompare(b.answeredAt));
+
+      const draftRecord: QuestionAnswerRecord = {
         id: `rec-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         questionId: question.id,
+        universityId: question.universityId ?? 'UFRR',
         subject: question.classification.subject,
         topic: question.classification.topic,
         subtopic: question.classification.subtopic,
@@ -372,14 +406,36 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
         missingConcept: ev.missingConcept,
         questionType: resolution?.questionType,
         resolutionConsulted: Boolean(options?.resolutionConsulted),
+        errorCauseTag: options?.errorCauseTag,
         timeSpentMs: Math.max(1000, Math.round(timeSpentMs)),
         answeredAt: new Date().toISOString(),
         source: 'bank',
         isDemoFixture: question.provenance.isDemoFixture,
       };
-      await putQuestionRecord(record);
-      setQuestionRecords((prev) => [record, ...prev]);
-      return record;
+      draftRecord.autonomyBucket = resolveAutonomyBucket([
+        ...priorForQ,
+        draftRecord,
+      ]);
+
+      await putQuestionRecord(draftRecord);
+      setQuestionRecords((prev) => [draftRecord, ...prev]);
+      return draftRecord;
+    },
+    []
+  );
+
+  const updateRecordErrorCause = useCallback(
+    async (recordId: string, errorCauseTag: ErrorCauseTag) => {
+      const target = questionRecordsRef.current.find((r) => r.id === recordId);
+      if (!target) return;
+      const updated: QuestionAnswerRecord = {
+        ...target,
+        errorCauseTag,
+      };
+      await putQuestionRecord(updated);
+      setQuestionRecords((prev) =>
+        prev.map((r) => (r.id === recordId ? updated : r))
+      );
     },
     []
   );
@@ -669,6 +725,8 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
         toggleTheme,
         activeSection,
         setActiveSection,
+        selectedUniversity,
+        setSelectedUniversity,
         exams,
         questions,
         sharedTexts,
@@ -685,6 +743,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
         palmRejectionDefault,
         metrics,
         recordBankAnswer,
+        updateRecordErrorCause,
         saveTransferAttempt,
         markAttemptResolutionConsulted,
         toggleFavorite,
@@ -706,6 +765,8 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
         setFocusedQuestionId,
         focusedNotebookId,
         setFocusedNotebookId,
+        focusedBankPreset,
+        setFocusedBankPreset,
       }}
     >
       {children}

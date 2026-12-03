@@ -66,7 +66,7 @@ export function getVerificationStatusLabel(
     case 'official_preliminary':
       return 'Gabarito oficial preliminar';
     case 'verified_independent':
-      return 'Resolução independente verificada';
+      return 'Resolução independente revisada';
     case 'divergence_detected':
       return 'Divergência identificada (resolução rigorosa vs. preliminar)';
     case 'annulled_official':

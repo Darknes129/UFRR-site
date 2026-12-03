@@ -11,6 +11,7 @@ import type {
   SubjectName,
   UserQuestionFlags,
 } from './types';
+import { resolveExamHistoricalTier } from './university-config';
 
 /**
  * Computes remaining seconds from a persisted ISO `endsAt` timestamp.
@@ -229,6 +230,7 @@ export function filterQuestions(
   // Build fast lookup sets from user records
   const solvedIds = new Set<string>();
   const latestGradedCorrectness = new Map<string, boolean>();
+  const weakTopicKeys = new Set<string>();
 
   // Sort ascending by answeredAt so latest graded answer wins for "Erradas" status
   const sortedRecords = [...records].sort((a, b) =>
@@ -238,12 +240,24 @@ export function filterQuestions(
     solvedIds.add(rec.questionId);
     if (rec.hasOfficialKey !== false) {
       latestGradedCorrectness.set(rec.questionId, rec.isCorrect);
+      if (!rec.isCorrect && !rec.wasAnnulled) {
+        weakTopicKeys.add(`${rec.subject}::${rec.topic.trim().toLowerCase()}`);
+      }
     }
   }
 
   const kw = filters.keyword.trim().toLowerCase();
 
   return questions.filter((q) => {
+    const qUniversity = q.universityId ?? 'UFRR';
+    if (
+      filters.universityId &&
+      filters.universityId !== 'Todas' &&
+      qUniversity !== filters.universityId
+    ) {
+      return false;
+    }
+
     if (filters.subject !== 'Todas') {
       const matchesPrimary = q.classification.subject === filters.subject;
       const matchesSubGroup =
@@ -313,6 +327,28 @@ export function filterQuestions(
     const isLatestWrong =
       isSolved && latestGradedCorrectness.get(q.id) === false;
     const flag = flagsMap[q.id];
+
+    if (filters.trainingMode && filters.trainingMode !== 'todas') {
+      const tier = q.historicalTier ?? resolveExamHistoricalTier(q.year);
+      if (filters.trainingMode === 'nucleo_ufrr') {
+        if (qUniversity !== 'UFRR' || tier !== 'nucleo_obrigatorio') {
+          return false;
+        }
+      } else if (filters.trainingMode === 'ineditas') {
+        if (isSolved) return false;
+      } else if (filters.trainingMode === 'revisao_erros') {
+        if (!isLatestWrong && !flag?.isFlaggedForReview) return false;
+      } else if (filters.trainingMode === 'dificuldades') {
+        const qTopicKey = `${q.classification.subject}::${q.classification.topic.trim().toLowerCase()}`;
+        const qBaseTopicKey = `${q.classification.subject}::${topicParts.topic.trim().toLowerCase()}`;
+        const matchesGap =
+          isLatestWrong ||
+          Boolean(flag?.isFlaggedForReview) ||
+          weakTopicKeys.has(qTopicKey) ||
+          weakTopicKeys.has(qBaseTopicKey);
+        if (!matchesGap) return false;
+      }
+    }
 
     if (filters.status === 'Resolvidas' && !isSolved) return false;
     if (filters.status === 'Não resolvidas' && isSolved) return false;

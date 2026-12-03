@@ -1085,13 +1085,14 @@ export const QuestionAnnotationSession: React.FC<QuestionAnnotationSessionProps>
         <div
           role="toolbar"
           aria-label="Barra de ferramentas de anotação na questão"
+          style={{ boxShadow: 'var(--shadow-popover)' }}
           className={`sticky ${
             mode === 'exam'
-              ? 'top-[calc(52px+env(safe-area-inset-top)+5.5rem)] md:top-[calc(48px+env(safe-area-inset-top)+5.25rem)]'
-              : 'top-[calc(52px+env(safe-area-inset-top)+0.5rem)] md:top-[calc(48px+env(safe-area-inset-top)+0.5rem)]'
-          } z-20 mt-4 rounded-2xl border border-neutral-200/90 dark:border-neutral-700/80 bg-white/95 dark:bg-[#151B23]/95 backdrop-blur-md shadow-sm px-3 py-2 space-y-2`}
+              ? 'top-[calc(50px+env(safe-area-inset-top)+5.5rem)] md:top-[calc(52px+env(safe-area-inset-top)+5.5rem)]'
+              : 'top-[calc(50px+env(safe-area-inset-top)+0.5rem)] md:top-[calc(52px+env(safe-area-inset-top)+0.5rem)]'
+          } z-20 mt-4 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)]/95 backdrop-blur-md px-2.5 sm:px-3 py-1.5 sm:py-2 space-y-1.5 sm:space-y-2`}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
             {/* Primary Tools */}
             <div className="flex flex-wrap items-center gap-1">
               <button
@@ -1099,10 +1100,10 @@ export const QuestionAnnotationSession: React.FC<QuestionAnnotationSessionProps>
                 onClick={() => selectTool('pen')}
                 aria-label="Caneta"
                 aria-pressed={prefs.tool === 'pen'}
-                className={`min-h-[40px] px-2.5 rounded-xl text-xs font-medium flex items-center gap-1.5 transition-colors ${
+                className={`min-h-[34px] sm:min-h-[38px] px-2 sm:px-2.5 rounded-xl text-xs font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap ${
                   prefs.tool === 'pen'
-                    ? 'bg-neutral-900 dark:bg-blue-600 text-white'
-                    : 'text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800'
+                    ? 'bg-[var(--accent)] text-white'
+                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-alt)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <PenTool className="w-4 h-4" />
@@ -1114,10 +1115,10 @@ export const QuestionAnnotationSession: React.FC<QuestionAnnotationSessionProps>
                 onClick={() => selectTool('highlighter')}
                 aria-label="Marca-texto"
                 aria-pressed={prefs.tool === 'highlighter'}
-                className={`min-h-[40px] px-2.5 rounded-xl text-xs font-medium flex items-center gap-1.5 transition-colors ${
+                className={`min-h-[34px] sm:min-h-[38px] px-2 sm:px-2.5 rounded-xl text-xs font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap ${
                   prefs.tool === 'highlighter'
                     ? 'bg-amber-500 text-neutral-950'
-                    : 'text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800'
+                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-alt)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <Highlighter className="w-4 h-4" />
@@ -1129,10 +1130,10 @@ export const QuestionAnnotationSession: React.FC<QuestionAnnotationSessionProps>
                 onClick={() => selectTool('eraser')}
                 aria-label="Borracha"
                 aria-pressed={prefs.tool === 'eraser'}
-                className={`min-h-[40px] px-2.5 rounded-xl text-xs font-medium flex items-center gap-1.5 transition-colors ${
+                className={`min-h-[34px] sm:min-h-[38px] px-2 sm:px-2.5 rounded-xl text-xs font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap ${
                   prefs.tool === 'eraser'
-                    ? 'bg-neutral-900 dark:bg-blue-600 text-white'
-                    : 'text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800'
+                    ? 'bg-[var(--accent)] text-white'
+                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-alt)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <Eraser className="w-4 h-4" />
@@ -1144,7 +1145,7 @@ export const QuestionAnnotationSession: React.FC<QuestionAnnotationSessionProps>
                 onClick={togglePenAndEraser}
                 aria-label={`Alternar Caneta e Borracha (atalho ${prefs.shortcutKey.toUpperCase()})`}
                 title={`Alternar Caneta ↔ Borracha (tecla ${prefs.shortcutKey.toUpperCase()})`}
-                className="min-h-[40px] px-2.5 rounded-xl border border-neutral-200 dark:border-neutral-700 text-xs font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 flex items-center gap-1.5"
+                className="min-h-[38px] px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-alt)] hover:text-[var(--text-primary)] flex items-center gap-1.5 whitespace-nowrap"
               >
                 <ArrowLeftRight className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">
@@ -1158,10 +1159,10 @@ export const QuestionAnnotationSession: React.FC<QuestionAnnotationSessionProps>
                 aria-label="Ferramenta Mão para rolar e marcar alternativas"
                 aria-pressed={prefs.tool === 'hand'}
                 title="Permite rolar a página e clicar nas alternativas sem desenhar"
-                className={`min-h-[40px] px-2.5 rounded-xl text-xs font-medium flex items-center gap-1.5 transition-colors ${
+                className={`min-h-[38px] px-2.5 rounded-xl text-xs font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap ${
                   prefs.tool === 'hand'
-                    ? 'bg-blue-600 text-white'
-                    : 'text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800'
+                    ? 'bg-[var(--accent)] text-white'
+                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-alt)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <Hand className="w-4 h-4" />
@@ -1172,7 +1173,7 @@ export const QuestionAnnotationSession: React.FC<QuestionAnnotationSessionProps>
             {/* Colors / Widths or Eraser Mode */}
             <div className="flex flex-wrap items-center gap-2">
               {prefs.tool === 'eraser' ? (
-                <div className="flex items-center gap-1 bg-neutral-100 dark:bg-[#10151C] p-1 rounded-xl">
+                <div className="flex items-center gap-1 bg-[var(--bg-surface-alt)] p-1 rounded-xl border border-[var(--border-hairline)]">
                   {(['stroke', 'precision'] as EraserMode[]).map((em) => (
                     <button
                       key={em}
@@ -1181,10 +1182,10 @@ export const QuestionAnnotationSession: React.FC<QuestionAnnotationSessionProps>
                         updatePrefs((prev) => ({ ...prev, eraserMode: em }))
                       }
                       aria-pressed={prefs.eraserMode === em}
-                      className={`min-h-[32px] px-2.5 rounded-lg text-xs font-medium transition-colors ${
+                      className={`min-h-[30px] px-2.5 rounded-lg text-xs font-medium transition-colors ${
                         prefs.eraserMode === em
-                          ? 'bg-white dark:bg-[#1C232D] text-neutral-900 dark:text-neutral-100 shadow-xs'
-                          : 'text-neutral-600 dark:text-neutral-400'
+                          ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-xs'
+                          : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                       }`}
                     >
                       {em === 'stroke' ? 'Por traço' : 'Precisão'}
@@ -1218,8 +1219,8 @@ export const QuestionAnnotationSession: React.FC<QuestionAnnotationSessionProps>
                           aria-pressed={isActive}
                           className={`w-6 h-6 rounded-full border transition-transform ${
                             isActive
-                              ? 'scale-110 ring-2 ring-blue-600 ring-offset-2 dark:ring-offset-[#151B23] border-transparent'
-                              : 'border-neutral-300 dark:border-neutral-700'
+                              ? 'scale-110 ring-2 ring-[var(--accent)] ring-offset-2 ring-offset-[var(--bg-elevated)] border-transparent'
+                              : 'border-[var(--border-strong)]'
                           }`}
                           style={{ backgroundColor: swatch.value }}
                         />
@@ -1227,7 +1228,7 @@ export const QuestionAnnotationSession: React.FC<QuestionAnnotationSessionProps>
                     })}
                   </div>
 
-                  <div className="flex items-center gap-0.5 border-l border-neutral-200 dark:border-neutral-800 pl-2">
+                  <div className="flex items-center gap-0.5 border-l border-[var(--border-hairline)] pl-2">
                     {ANNOTATION_WIDTHS.map((w) => {
                       const val =
                         prefs.tool === 'highlighter'
@@ -1247,10 +1248,10 @@ export const QuestionAnnotationSession: React.FC<QuestionAnnotationSessionProps>
                           }
                           aria-label={`Espessura ${w.label}`}
                           aria-pressed={isSelected}
-                          className={`min-h-[34px] px-2 rounded-lg text-xs font-medium ${
+                          className={`min-h-[32px] px-2 rounded-lg text-xs font-medium ${
                             isSelected
-                              ? 'bg-neutral-200 dark:bg-neutral-700 text-neutral-900 dark:text-white'
-                              : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800'
+                              ? 'bg-[var(--bg-surface-alt)] text-[var(--text-primary)] border border-[var(--border-hairline)]'
+                              : 'text-[var(--text-muted)] hover:bg-[var(--bg-surface-alt)] hover:text-[var(--text-primary)]'
                           }`}
                         >
                           {w.label}
@@ -1269,7 +1270,7 @@ export const QuestionAnnotationSession: React.FC<QuestionAnnotationSessionProps>
                 onClick={handleUndo}
                 disabled={history.past.length === 0}
                 aria-label="Desfazer anotação"
-                className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-35"
+                className="min-h-[38px] min-w-[38px] rounded-xl flex items-center justify-center text-[var(--text-secondary)] hover:bg-[var(--bg-surface-alt)] disabled:opacity-35"
               >
                 <Undo2 className="w-4 h-4" />
               </button>
@@ -1278,7 +1279,7 @@ export const QuestionAnnotationSession: React.FC<QuestionAnnotationSessionProps>
                 onClick={handleRedo}
                 disabled={history.future.length === 0}
                 aria-label="Refazer anotação"
-                className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-35"
+                className="min-h-[38px] min-w-[38px] rounded-xl flex items-center justify-center text-[var(--text-secondary)] hover:bg-[var(--bg-surface-alt)] disabled:opacity-35"
               >
                 <Redo2 className="w-4 h-4" />
               </button>
@@ -1287,7 +1288,7 @@ export const QuestionAnnotationSession: React.FC<QuestionAnnotationSessionProps>
                 onClick={() => setConfirmClear((v) => !v)}
                 disabled={history.present.length === 0}
                 aria-label="Limpar anotações desta questão"
-                className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 disabled:opacity-35"
+                className="min-h-[38px] min-w-[38px] rounded-xl flex items-center justify-center text-[var(--error)] hover:bg-[var(--error-subtle)] disabled:opacity-35"
               >
                 <Trash2 className="w-4 h-4" />
               </button>
@@ -1296,10 +1297,10 @@ export const QuestionAnnotationSession: React.FC<QuestionAnnotationSessionProps>
                 onClick={() => setShowPenSettings((v) => !v)}
                 aria-label="Configurações da caneta e atalhos"
                 aria-expanded={showPenSettings}
-                className={`min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center ${
+                className={`min-h-[38px] min-w-[38px] rounded-xl flex items-center justify-center ${
                   showPenSettings
-                    ? 'bg-neutral-200 dark:bg-neutral-700 text-neutral-900 dark:text-white'
-                    : 'text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800'
+                    ? 'bg-[var(--accent-subtle)] text-[var(--accent-text)]'
+                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-alt)]'
                 }`}
               >
                 <Settings2 className="w-4 h-4" />
@@ -1308,7 +1309,7 @@ export const QuestionAnnotationSession: React.FC<QuestionAnnotationSessionProps>
                 type="button"
                 onClick={onExitDrawingMode}
                 aria-label="Concluir desenho e voltar à leitura"
-                className="min-h-[40px] px-3 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-xs font-medium text-neutral-800 dark:text-neutral-100 hover:bg-neutral-200 dark:hover:bg-neutral-700 flex items-center gap-1"
+                className="min-h-[38px] px-3 rounded-xl bg-[var(--bg-surface-alt)] border border-[var(--border-hairline)] text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)] flex items-center gap-1"
               >
                 <X className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Sair</span>
@@ -1318,22 +1319,22 @@ export const QuestionAnnotationSession: React.FC<QuestionAnnotationSessionProps>
 
           {/* Inline Clear All Confirmation (Undoable!) */}
           {confirmClear && (
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-neutral-100 dark:border-neutral-800 text-xs">
-              <span className="text-neutral-700 dark:text-neutral-200 font-medium">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border-hairline)] text-xs">
+              <span className="text-[var(--text-primary)] font-medium">
                 Limpar todas as anotações desta questão? (Você poderá desfazer)
               </span>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setConfirmClear(false)}
-                  className="min-h-[36px] px-3 rounded-lg border border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-200"
+                  className="min-h-[34px] px-3 rounded-lg border border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-alt)]"
                 >
                   Cancelar
                 </button>
                 <button
                   type="button"
                   onClick={handleConfirmClearAll}
-                  className="min-h-[36px] px-3 rounded-lg bg-red-600 text-white font-medium"
+                  className="min-h-[34px] px-3 rounded-lg bg-[var(--error)] text-white font-medium"
                 >
                   Confirmar limpeza
                 </button>
@@ -1343,17 +1344,17 @@ export const QuestionAnnotationSession: React.FC<QuestionAnnotationSessionProps>
 
           {/* Stylus Settings, Palm Rejection, Shortcuts & Hardware Diagnostic */}
           {showPenSettings && (
-            <div className="pt-2.5 border-t border-neutral-100 dark:border-neutral-800 space-y-3 text-xs">
+            <div className="pt-2.5 border-t border-[var(--border-hairline)] space-y-3 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => onPalmRejectionChange(!palmRejection)}
                     aria-pressed={palmRejection}
-                    className={`min-h-[36px] px-3 rounded-xl border text-xs font-medium flex items-center gap-1.5 ${
+                    className={`min-h-[34px] px-3 rounded-xl border text-xs font-medium flex items-center gap-1.5 ${
                       palmRejection
-                        ? 'border-blue-300 dark:border-blue-700 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300'
-                        : 'border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300'
+                        ? 'border-[var(--accent)]/40 bg-[var(--accent-subtle)] text-[var(--accent-text)]'
+                        : 'border-[var(--border-hairline)] text-[var(--text-secondary)]'
                     }`}
                   >
                     <Hand className="w-3.5 h-3.5" />
@@ -1365,14 +1366,14 @@ export const QuestionAnnotationSession: React.FC<QuestionAnnotationSessionProps>
                   <button
                     type="button"
                     onClick={() => setCapturingShortcut((c) => !c)}
-                    className="min-h-[36px] px-3 rounded-xl border border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-200 font-medium"
+                    className="min-h-[34px] px-3 rounded-xl border border-[var(--border-hairline)] text-[var(--text-primary)] font-medium hover:bg-[var(--bg-surface-alt)]"
                   >
                     {capturingShortcut
                       ? 'Pressione a tecla desejada...'
                       : `Atalho Caneta/Borracha: [${prefs.shortcutKey.toUpperCase()}]`}
                   </button>
 
-                  <label className="min-h-[36px] inline-flex items-center gap-2 px-2 cursor-pointer text-neutral-700 dark:text-neutral-300">
+                  <label className="min-h-[34px] inline-flex items-center gap-2 px-2 cursor-pointer text-[var(--text-secondary)]">
                     <input
                       type="checkbox"
                       checked={prefs.secondaryBarrelToggle}
@@ -1382,7 +1383,7 @@ export const QuestionAnnotationSession: React.FC<QuestionAnnotationSessionProps>
                           secondaryBarrelToggle: e.target.checked,
                         }))
                       }
-                      className="w-4 h-4 rounded accent-blue-600"
+                      className="w-4 h-4 rounded accent-[var(--accent)]"
                     />
                     Botão secundário (button 2) alterna borracha
                   </label>
@@ -1391,20 +1392,20 @@ export const QuestionAnnotationSession: React.FC<QuestionAnnotationSessionProps>
                 <button
                   type="button"
                   onClick={() => setDiagnosticOpen((d) => !d)}
-                  className="min-h-[36px] px-3 rounded-xl border border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-200 font-medium flex items-center gap-1.5"
+                  className="min-h-[34px] px-3 rounded-xl border border-[var(--border-hairline)] text-[var(--text-primary)] font-medium flex items-center gap-1.5 hover:bg-[var(--bg-surface-alt)]"
                 >
-                  <Activity className="w-3.5 h-3.5 text-blue-600" />
+                  <Activity className="w-3.5 h-3.5 text-[var(--accent-text)]" />
                   <span>{diagnosticOpen ? 'Fechar diagnóstico' : 'Diagnóstico da caneta'}</span>
                 </button>
               </div>
 
-              <div className="rounded-xl border border-neutral-200/80 dark:border-neutral-800 bg-neutral-50/70 dark:bg-[#10151C]/80 p-3 space-y-2.5">
+              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)]/65 p-3 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 font-semibold text-neutral-800 dark:text-neutral-200">
-                    <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                  <div className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
+                    <Sparkles className="w-3.5 h-3.5 text-[var(--accent-text)]" />
                     <span>Desenho Inteligente (pressionar e segurar no final do traço)</span>
                   </div>
-                  <label className="inline-flex items-center gap-2 cursor-pointer text-neutral-700 dark:text-neutral-200 font-medium">
+                  <label className="inline-flex items-center gap-2 cursor-pointer text-[var(--text-primary)] font-medium">
                     <input
                       type="checkbox"
                       checked={prefs.smartDrawingEnabled}
@@ -1414,7 +1415,7 @@ export const QuestionAnnotationSession: React.FC<QuestionAnnotationSessionProps>
                           smartDrawingEnabled: e.target.checked,
                         }))
                       }
-                      className="w-4 h-4 rounded accent-blue-600"
+                      className="w-4 h-4 rounded accent-[var(--accent)]"
                     />
                     Ativar correção automática
                   </label>
@@ -1423,7 +1424,7 @@ export const QuestionAnnotationSession: React.FC<QuestionAnnotationSessionProps>
                 {prefs.smartDrawingEnabled && (
                   <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                     <div className="flex flex-wrap items-center gap-4">
-                      <label className="inline-flex items-center gap-2 cursor-pointer text-neutral-700 dark:text-neutral-300">
+                      <label className="inline-flex items-center gap-2 cursor-pointer text-[var(--text-secondary)]">
                         <input
                           type="checkbox"
                           checked={prefs.smartHighlighterEnabled}
@@ -1438,7 +1439,7 @@ export const QuestionAnnotationSession: React.FC<QuestionAnnotationSessionProps>
                         Marca-texto inteligente (ajusta ao texto)
                       </label>
 
-                      <label className="inline-flex items-center gap-2 cursor-pointer text-neutral-700 dark:text-neutral-300">
+                      <label className="inline-flex items-center gap-2 cursor-pointer text-[var(--text-secondary)]">
                         <input
                           type="checkbox"
                           checked={prefs.smartShapesEnabled}
@@ -1448,13 +1449,13 @@ export const QuestionAnnotationSession: React.FC<QuestionAnnotationSessionProps>
                               smartShapesEnabled: e.target.checked,
                             }))
                           }
-                          className="w-4 h-4 rounded accent-blue-600"
+                          className="w-4 h-4 rounded accent-[var(--accent)]"
                         />
                         Formas na caneta (linhas, círculos, setas...)
                       </label>
                     </div>
 
-                    <label className="inline-flex items-center gap-2 text-neutral-700 dark:text-neutral-300">
+                    <label className="inline-flex items-center gap-2 text-[var(--text-secondary)]">
                       <span>Tempo de pausa:</span>
                       <input
                         type="range"
@@ -1469,7 +1470,7 @@ export const QuestionAnnotationSession: React.FC<QuestionAnnotationSessionProps>
                           }))
                         }
                         aria-label="Tempo de pausa para desenho inteligente"
-                        className="w-24 accent-blue-600"
+                        className="w-24 accent-[var(--accent)]"
                       />
                       <span className="font-mono tabular-nums text-[11px] font-medium w-12 text-right">
                         {prefs.smartHoldDurationMs} ms
@@ -1479,7 +1480,7 @@ export const QuestionAnnotationSession: React.FC<QuestionAnnotationSessionProps>
                 )}
               </div>
 
-              <p className="text-[11px] leading-relaxed text-neutral-500 dark:text-neutral-400">
+              <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
                 <strong>Compatibilidade Xiaomi Focus Pen Pro (HyperOS):</strong> no navegador,{' '}
                 <code>pointerType=&quot;pen&quot;</code>, pressão, inclinação, hover e{' '}
                 <code>getCoalescedEvents()</code> funcionam diretamente. Já o gesto de{' '}
@@ -1490,32 +1491,32 @@ export const QuestionAnnotationSession: React.FC<QuestionAnnotationSessionProps>
               </p>
 
               {diagnosticOpen && (
-                <div className="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-[#10151C] p-3 space-y-2">
+                <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold text-neutral-800 dark:text-neutral-200">
+                    <span className="font-semibold text-[var(--text-primary)]">
                       Monitor temporário de eventos (não salvo)
                     </span>
                     <button
                       type="button"
                       onClick={() => setDiagnosticLogs([])}
-                      className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline"
+                      className="text-[11px] text-[var(--accent-text)] hover:underline"
                     >
                       Limpar log
                     </button>
                   </div>
-                  <p className="text-[11px] text-neutral-500">
+                  <p className="text-[11px] text-[var(--text-muted)]">
                     Toque ou faça dois toques na caneta sobre esta janela para inspecionar quais sinais o navegador realmente recebe do dispositivo.
                   </p>
                   {diagnosticLogs.length === 0 ? (
-                    <p className="font-mono text-[11px] text-neutral-400 py-1">
+                    <p className="font-mono text-[11px] text-[var(--text-muted)] py-1">
                       Aguardando eventos de ponteiro ou teclado...
                     </p>
                   ) : (
-                    <ul className="space-y-1 max-h-36 overflow-y-auto font-mono text-[11px] text-neutral-700 dark:text-neutral-300">
+                    <ul className="space-y-1 max-h-36 overflow-y-auto font-mono text-[11px] text-[var(--text-secondary)]">
                       {diagnosticLogs.map((entry) => (
                         <li key={entry.id}>
-                          <span className="text-neutral-400">{entry.time}</span>{' '}
-                          <span className="text-blue-600 dark:text-blue-400">{entry.type}</span>{' '}
+                          <span className="text-[var(--text-muted)]">{entry.time}</span>{' '}
+                          <span className="text-[var(--accent-text)]">{entry.type}</span>{' '}
                           <span>{entry.detail}</span>
                         </li>
                       ))}
@@ -1527,7 +1528,7 @@ export const QuestionAnnotationSession: React.FC<QuestionAnnotationSessionProps>
           )}
 
           {/* Subtle status micro-row */}
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-500 dark:text-neutral-400 pt-0.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)] pt-0.5">
             <div className="flex items-center gap-2">
               <span>
                 {prefs.tool === 'hand'
@@ -1539,7 +1540,7 @@ export const QuestionAnnotationSession: React.FC<QuestionAnnotationSessionProps>
               {smartFeedback && (
                 <span
                   data-testid={`question-smart-feedback-${question.id}`}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-medium"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--accent-subtle)] text-[var(--accent-text)] font-medium"
                 >
                   <Sparkles className="w-3 h-3" />
                   {smartFeedback}

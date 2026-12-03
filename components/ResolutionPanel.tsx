@@ -16,6 +16,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { MathText } from './MathText';
+import { SegmentedTabs } from './ui';
 import {
   getVerificationStatusLabel,
   type RelatedBankQuestionMatch,
@@ -42,19 +43,19 @@ const ADAPTIVE_TAG_LABEL: Record<
 > = {
   retry_wrong: {
     label: 'Errou antes · refazer',
-    toneClass: 'text-rose-700 dark:text-rose-400',
+    toneClass: 'text-[var(--error)]',
   },
   error_reinforcement: {
     label: 'Reforçar ponto fraco',
-    toneClass: 'text-amber-700 dark:text-amber-400',
+    toneClass: 'text-[var(--warning)]',
   },
   unsolved: {
     label: 'Inédita recomendada',
-    toneClass: 'text-blue-700 dark:text-blue-400',
+    toneClass: 'text-[var(--accent-text)]',
   },
   practice: {
     label: 'Prática adicional',
-    toneClass: 'text-neutral-500 dark:text-neutral-400',
+    toneClass: 'text-[var(--text-muted)]',
   },
 };
 
@@ -86,47 +87,37 @@ export const ResolutionPanel: React.FC<ResolutionPanelProps> = ({
         return {
           label,
           badgeClass:
-            'border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-200',
-          icon: (
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-          ),
+            'border-[var(--success)]/35 bg-[var(--success-subtle)] text-[var(--text-primary)]',
+          icon: <CheckCircle2 className="w-4 h-4 text-[var(--success)] shrink-0" />,
         };
       case 'verified_independent':
         return {
           label,
           badgeClass:
-            'border-blue-200 dark:border-blue-800/70 bg-blue-50/70 dark:bg-blue-950/30 text-blue-900 dark:text-blue-100',
-          icon: (
-            <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
-          ),
+            'border-[var(--accent)]/35 bg-[var(--accent-subtle)] text-[var(--text-primary)]',
+          icon: <Sparkles className="w-4 h-4 text-[var(--accent-text)] shrink-0" />,
         };
       case 'divergence_detected':
         return {
           label,
           badgeClass:
-            'border-amber-300 dark:border-amber-700 bg-amber-50/80 dark:bg-amber-950/40 text-amber-950 dark:text-amber-100',
-          icon: (
-            <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-          ),
+            'border-[var(--warning)]/40 bg-[var(--warning-subtle)] text-[var(--text-primary)]',
+          icon: <AlertTriangle className="w-4 h-4 text-[var(--warning)] shrink-0" />,
         };
       case 'annulled_official':
         return {
           label,
           badgeClass:
-            'border-rose-200 dark:border-rose-800/70 bg-rose-50/70 dark:bg-rose-950/30 text-rose-950 dark:text-rose-100',
-          icon: (
-            <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
-          ),
+            'border-[var(--error)]/35 bg-[var(--error-subtle)] text-[var(--text-primary)]',
+          icon: <AlertCircle className="w-4 h-4 text-[var(--error)] shrink-0" />,
         };
       case 'pending_verification':
       default:
         return {
           label,
           badgeClass:
-            'border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#151B23] text-neutral-700 dark:text-neutral-200',
-          icon: (
-            <Clock className="w-4 h-4 text-neutral-500 dark:text-neutral-400 shrink-0" />
-          ),
+            'border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] text-[var(--text-secondary)]',
+          icon: <Clock className="w-4 h-4 text-[var(--text-muted)] shrink-0" />,
         };
     }
   }, [resolution]);
@@ -147,15 +138,15 @@ export const ResolutionPanel: React.FC<ResolutionPanelProps> = ({
       <section
         data-testid={`resolution-panel-${question.id}`}
         aria-label="Painel de resolução comentada"
-        className="mt-6 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-[#11161D] p-5 space-y-4"
+        className="mt-7 pt-6 border-t border-[var(--border-hairline)] space-y-3"
       >
         <div className="flex items-start gap-3">
-          <Clock className="w-5 h-5 text-neutral-500 shrink-0 mt-0.5" />
+          <Clock className="w-5 h-5 text-[var(--text-muted)] shrink-0 mt-0.5" />
           <div className="space-y-1">
-            <h3 className="font-display text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+            <h3 className="font-display text-sm font-semibold text-[var(--text-primary)]">
               Resolução em preparação
             </h3>
-            <p className="text-xs sm:text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed max-w-[68ch]">
+            <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed max-w-[68ch]">
               Esta questão ({question.originalCode}) ainda não possui resolução estruturada auditada.
             </p>
           </div>
@@ -174,124 +165,100 @@ export const ResolutionPanel: React.FC<ResolutionPanelProps> = ({
     <section
       data-testid={`resolution-panel-${question.id}`}
       aria-label={`Resolução da questão ${question.originalCode}`}
-      className="mt-6 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-[#11161D] p-5 sm:p-6 space-y-5"
+      className="mt-7 pt-6 border-t border-[var(--border-hairline)] space-y-5"
     >
-      {/* Compact Header & Honest Verification Strip */}
+      {/* Compact Header & Verification Strip */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1 min-w-0 flex-1">
-          <h3 className="font-display text-base sm:text-lg font-semibold text-neutral-900 dark:text-neutral-50">
+          <h3 className="font-display text-base sm:text-lg font-semibold text-[var(--text-primary)]">
             {resolution.methodTitle}
           </h3>
-          <p className="text-xs text-neutral-500 dark:text-neutral-400">
+          <p className="text-xs text-[var(--text-muted)]">
             {resolution.subject} · {resolution.topic}
-            {resolution.subtopic ? ` · ${resolution.subtopic}` : ''}
+            {resolution.subtopic ? ` › ${resolution.subtopic}` : ''}
           </p>
         </div>
 
         {verificationMeta && (
           <div
-            className={`rounded-xl border px-3 py-2 flex flex-wrap items-center gap-2 text-xs ${verificationMeta.badgeClass}`}
+            className={`rounded-xl border px-3 py-1.5 flex flex-wrap items-center gap-2 text-xs ${verificationMeta.badgeClass}`}
           >
             {verificationMeta.icon}
             <span className="font-medium">{verificationMeta.label}</span>
-            <span className="font-mono font-semibold px-1.5 py-0.5 rounded bg-white/80 dark:bg-black/25">
+            <span className="font-mono font-semibold px-1.5 py-0.5 rounded bg-[var(--bg-surface)] text-[var(--text-primary)]">
               {answerChip}
             </span>
             {selectedLetter && (
-              <span className="font-mono opacity-80">· Sua: {selectedLetter}</span>
+              <span className="font-mono text-[var(--text-muted)]">
+                · Sua: {selectedLetter}
+              </span>
             )}
           </div>
         )}
       </div>
 
       {/* 3 Compact Single-Visibility Tabs */}
-      <div
-        role="tablist"
-        aria-label="Áreas da resolução"
-        className="grid grid-cols-3 gap-1.5 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#151B23] p-1"
-      >
-        <button
-          type="button"
-          role="tab"
-          data-testid="resolution-tab-como-resolver"
-          aria-selected={activeTab === 'como-resolver'}
-          onClick={() => setActiveTab('como-resolver')}
-          className={`min-h-[44px] px-3 rounded-lg text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 whitespace-nowrap ${
-            activeTab === 'como-resolver'
-              ? 'bg-neutral-900 dark:bg-blue-600 text-white'
-              : 'text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800'
-          }`}
-        >
-          <BookOpen className="w-4 h-4 shrink-0" />
-          <span>Como resolver</span>
-        </button>
+      <SegmentedTabs
+        ariaLabel="Áreas da resolução"
+        fullWidth
+        value={activeTab}
+        onChange={setActiveTab}
+        items={[
+          {
+            value: 'como-resolver',
+            label: 'Como resolver',
+            icon: <BookOpen className="w-3.5 h-3.5" />,
+            testId: 'resolution-tab-como-resolver',
+          },
+          {
+            value: 'macete',
+            label: 'Macete',
+            icon: <Zap className="w-3.5 h-3.5" />,
+            testId: 'resolution-tab-macete',
+          },
+          {
+            value: 'semelhantes',
+            label: 'Questões semelhantes',
+            icon: <Layers className="w-3.5 h-3.5" />,
+            count: relatedMatches.length,
+            testId: 'resolution-tab-semelhantes',
+          },
+        ]}
+      />
 
-        <button
-          type="button"
-          role="tab"
-          data-testid="resolution-tab-macete"
-          aria-selected={activeTab === 'macete'}
-          onClick={() => setActiveTab('macete')}
-          className={`min-h-[44px] px-3 rounded-lg text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 whitespace-nowrap ${
-            activeTab === 'macete'
-              ? 'bg-neutral-900 dark:bg-blue-600 text-white'
-              : 'text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800'
-          }`}
-        >
-          <Zap className="w-4 h-4 shrink-0" />
-          <span>Macete</span>
-        </button>
-
-        <button
-          type="button"
-          role="tab"
-          data-testid="resolution-tab-semelhantes"
-          aria-selected={activeTab === 'semelhantes'}
-          onClick={() => setActiveTab('semelhantes')}
-          className={`min-h-[44px] px-3 rounded-lg text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 whitespace-nowrap ${
-            activeTab === 'semelhantes'
-              ? 'bg-neutral-900 dark:bg-blue-600 text-white'
-              : 'text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800'
-          }`}
-        >
-          <Layers className="w-4 h-4 shrink-0" />
-          <span>Questões semelhantes</span>
-        </button>
-      </div>
-
-      {/* TAB 1: Como resolver (Quick Resolution first, Step-by-step on demand) */}
+      {/* TAB 1: Como resolver */}
       {activeTab === 'como-resolver' && (
         <div
           role="tabpanel"
           data-testid="resolution-tabpanel-como-resolver"
-          className="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#151B23] p-5 space-y-4"
+          className="space-y-4 pt-1"
         >
           <div className="space-y-1.5">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-400">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-text)]">
               Resolução rápida
             </p>
-            <div className="text-sm sm:text-[15px] text-neutral-800 dark:text-neutral-100 leading-relaxed max-w-[70ch]">
+            <div className="text-[15px] text-[var(--text-primary)] leading-[1.7] max-w-[70ch]">
               <MathText text={resolution.quickSolution} />
             </div>
           </div>
 
-          <div className="rounded-xl bg-neutral-50 dark:bg-[#11161D] border border-neutral-200/80 dark:border-neutral-800 px-4 py-3 space-y-1">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+          <div className="rounded-xl bg-[var(--bg-surface-alt)]/60 border border-[var(--border-hairline)] px-4 py-3 space-y-1">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
               Conceito decisivo
             </p>
-            <div className="text-xs sm:text-sm text-neutral-800 dark:text-neutral-200 leading-relaxed">
+            <div className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
               <MathText text={resolution.decisiveConcept} />
             </div>
           </div>
 
           {(resolution.verificationStatus === 'divergence_detected' ||
             resolution.verificationStatus === 'pending_verification') && (
-            <div className="rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/50 dark:bg-amber-950/20 px-4 py-3 text-xs text-amber-950 dark:text-amber-100 leading-relaxed">
+            <div className="rounded-xl border border-[var(--warning)]/35 bg-[var(--warning-subtle)] px-4 py-3 text-xs text-[var(--text-primary)] leading-relaxed">
               <MathText text={resolution.verificationNotes} />
             </div>
           )}
 
-          {/* On-Demand Toggles: Passo a passo & Alternativas */}
+          {/* On-Demand Toggles */}
           <div className="flex flex-wrap items-center gap-2 pt-1">
             {hasSteps && (
               <button
@@ -299,14 +266,14 @@ export const ResolutionPanel: React.FC<ResolutionPanelProps> = ({
                 data-testid="toggle-step-by-step-btn"
                 aria-expanded={showSteps}
                 onClick={() => setShowSteps((v) => !v)}
-                className="min-h-[42px] px-3.5 rounded-xl border border-neutral-200 dark:border-neutral-700 text-xs font-medium text-neutral-800 dark:text-neutral-100 hover:bg-neutral-50 dark:hover:bg-neutral-800 inline-flex items-center gap-1.5 transition-colors"
+                className="min-h-[40px] px-3.5 rounded-xl border border-[var(--border-hairline)] text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-alt)] inline-flex items-center gap-1.5 transition-colors"
               >
-                <ListChecks className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                <ListChecks className="w-4 h-4 text-[var(--accent-text)]" />
                 <span>{showSteps ? 'Ocultar passo a passo' : 'Ver passo a passo'}</span>
                 {showSteps ? (
-                  <ChevronUp className="w-3.5 h-3.5 text-neutral-400" />
+                  <ChevronUp className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                 ) : (
-                  <ChevronDown className="w-3.5 h-3.5 text-neutral-400" />
+                  <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                 )}
               </button>
             )}
@@ -316,7 +283,7 @@ export const ResolutionPanel: React.FC<ResolutionPanelProps> = ({
               data-testid="toggle-alternatives-analysis-btn"
               aria-expanded={showAlternatives}
               onClick={() => setShowAlternatives((v) => !v)}
-              className="min-h-[42px] px-3.5 rounded-xl border border-neutral-200 dark:border-neutral-700 text-xs font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-800 inline-flex items-center gap-1.5 transition-colors"
+              className="min-h-[40px] px-3.5 rounded-xl border border-[var(--border-hairline)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-alt)] inline-flex items-center gap-1.5 transition-colors"
             >
               <span>
                 {showAlternatives
@@ -324,9 +291,9 @@ export const ResolutionPanel: React.FC<ResolutionPanelProps> = ({
                   : 'Analisar alternativas'}
               </span>
               {showAlternatives ? (
-                <ChevronUp className="w-3.5 h-3.5 text-neutral-400" />
+                <ChevronUp className="w-3.5 h-3.5 text-[var(--text-muted)]" />
               ) : (
-                <ChevronDown className="w-3.5 h-3.5 text-neutral-400" />
+                <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)]" />
               )}
             </button>
           </div>
@@ -334,17 +301,14 @@ export const ResolutionPanel: React.FC<ResolutionPanelProps> = ({
           {showSteps && hasSteps && (
             <div
               data-testid="step-by-step-list"
-              className="pt-3 border-t border-neutral-100 dark:border-neutral-800 space-y-2.5"
+              className="pt-3 border-t border-[var(--border-hairline)] space-y-2.5"
             >
-              <p className="text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+              <p className="text-xs font-semibold text-[var(--text-secondary)]">
                 Passo a passo detalhado
               </p>
-              <ol className="space-y-2 text-xs sm:text-sm text-neutral-800 dark:text-neutral-200 leading-relaxed">
+              <ol className="divide-y divide-[var(--border-hairline)] rounded-xl border border-[var(--border-hairline)] text-xs sm:text-sm text-[var(--text-primary)] leading-relaxed">
                 {normalizedSteps.map((step, idx) => (
-                  <li
-                    key={idx}
-                    className="rounded-xl bg-neutral-50/80 dark:bg-[#11161D] border border-neutral-200/70 dark:border-neutral-800 px-3.5 py-2.5"
-                  >
+                  <li key={idx} className="px-4 py-3">
                     <MathText text={step} />
                   </li>
                 ))}
@@ -353,28 +317,26 @@ export const ResolutionPanel: React.FC<ResolutionPanelProps> = ({
           )}
 
           {showAlternatives && (
-            <div className="pt-3 border-t border-neutral-100 dark:border-neutral-800 space-y-2">
+            <div className="pt-3 border-t border-[var(--border-hairline)] divide-y divide-[var(--border-hairline)] rounded-xl border border-[var(--border-hairline)]">
               {resolution.alternativeAnalysis.map((item) => {
                 const isCorrect = item.status === 'correta';
                 return (
                   <div
                     key={item.letter}
-                    className={`rounded-xl border px-3.5 py-2.5 flex items-start gap-3 text-xs sm:text-sm ${
-                      isCorrect
-                        ? 'border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/40 dark:bg-emerald-950/20'
-                        : 'border-neutral-200/80 dark:border-neutral-800 bg-neutral-50/50 dark:bg-[#11161D]'
+                    className={`px-4 py-3 flex items-start gap-3 text-xs sm:text-sm ${
+                      isCorrect ? 'bg-[var(--success-subtle)]' : ''
                     }`}
                   >
                     <span
                       className={`w-6 h-6 rounded-md font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 ${
                         isCorrect
-                          ? 'bg-emerald-600 text-white'
-                          : 'bg-neutral-200 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300'
+                          ? 'bg-[var(--success)] text-white'
+                          : 'bg-[var(--bg-surface-alt)] border border-[var(--border-hairline)] text-[var(--text-secondary)]'
                       }`}
                     >
                       {item.letter}
                     </span>
-                    <div className="flex-1 min-w-0 text-neutral-700 dark:text-neutral-300 leading-relaxed">
+                    <div className="flex-1 min-w-0 text-[var(--text-secondary)] leading-relaxed">
                       <MathText text={item.explanation} />
                     </div>
                   </div>
@@ -384,7 +346,7 @@ export const ResolutionPanel: React.FC<ResolutionPanelProps> = ({
           )}
 
           {resolution.officialAnswerSource && (
-            <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+            <p className="text-[11px] text-[var(--text-muted)]">
               Fonte: {resolution.officialAnswerSource}
             </p>
           )}
@@ -396,11 +358,11 @@ export const ResolutionPanel: React.FC<ResolutionPanelProps> = ({
         <div
           role="tabpanel"
           data-testid="resolution-tabpanel-macete"
-          className="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#151B23] p-5 space-y-4"
+          className="space-y-4 pt-1"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h4 className="font-display text-sm sm:text-base font-semibold text-neutral-900 dark:text-neutral-100 flex items-center gap-2">
-              <Zap className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+            <h4 className="font-display text-sm sm:text-base font-semibold text-[var(--text-primary)] flex items-center gap-2">
+              <Zap className="w-4 h-4 text-[var(--accent-text)] shrink-0" />
               <span>
                 {resolution.macete.title.trim().toLowerCase() ===
                 resolution.methodTitle.trim().toLowerCase()
@@ -409,35 +371,33 @@ export const ResolutionPanel: React.FC<ResolutionPanelProps> = ({
               </span>
             </h4>
             {resolution.macete.isConventionalBest && (
-              <span className="text-[11px] font-medium px-2.5 py-1 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300">
+              <span className="text-[11px] font-medium px-2.5 py-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] text-[var(--text-secondary)]">
                 Método direto mais seguro
               </span>
             )}
           </div>
 
-          <div className="rounded-xl bg-blue-50/55 dark:bg-blue-950/25 border border-blue-200/70 dark:border-blue-900/60 p-4 text-sm text-neutral-800 dark:text-neutral-100 leading-relaxed max-w-[70ch]">
+          <div className="rounded-xl bg-[var(--accent-subtle)] border border-[var(--accent)]/25 p-4 text-sm text-[var(--text-primary)] leading-[1.7] max-w-[70ch]">
             <MathText text={resolution.macete.strategy} />
           </div>
 
           {(resolution.macete.whenToUse || resolution.macete.caution) && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
               {resolution.macete.whenToUse && (
-                <div className="rounded-xl border border-emerald-200/70 dark:border-emerald-900/50 bg-emerald-50/40 dark:bg-emerald-950/20 p-3.5 space-y-1">
-                  <p className="font-semibold text-emerald-800 dark:text-emerald-300">
-                    Quando usar
-                  </p>
-                  <div className="text-neutral-700 dark:text-neutral-300 leading-relaxed">
+                <div className="rounded-xl border border-[var(--success)]/30 bg-[var(--success-subtle)] p-3.5 space-y-1">
+                  <p className="font-semibold text-[var(--success)]">Quando usar</p>
+                  <div className="text-[var(--text-secondary)] leading-relaxed">
                     <MathText text={resolution.macete.whenToUse} />
                   </div>
                 </div>
               )}
 
               {resolution.macete.caution && (
-                <div className="rounded-xl border border-amber-200/70 dark:border-amber-900/50 bg-amber-50/40 dark:bg-amber-950/20 p-3.5 space-y-1">
-                  <p className="font-semibold text-amber-800 dark:text-amber-300">
+                <div className="rounded-xl border border-[var(--warning)]/30 bg-[var(--warning-subtle)] p-3.5 space-y-1">
+                  <p className="font-semibold text-[var(--warning)]">
                     Cuidado / limitação
                   </p>
-                  <div className="text-neutral-700 dark:text-neutral-300 leading-relaxed">
+                  <div className="text-[var(--text-secondary)] leading-relaxed">
                     <MathText text={resolution.macete.caution} />
                   </div>
                 </div>
@@ -452,23 +412,23 @@ export const ResolutionPanel: React.FC<ResolutionPanelProps> = ({
         <div
           role="tabpanel"
           data-testid="resolution-tabpanel-semelhantes"
-          className="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#151B23] p-5 space-y-3.5"
+          className="space-y-3.5 pt-1"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h4 className="font-display text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+            <h4 className="font-display text-sm font-semibold text-[var(--text-primary)]">
               Treinar o mesmo padrão na prova da UFRR
             </h4>
-            <span className="text-xs text-neutral-500 dark:text-neutral-400">
+            <span className="text-xs text-[var(--text-muted)]">
               Prioriza seus erros e assuntos pendentes
             </span>
           </div>
 
           {relatedMatches.length === 0 ? (
-            <p className="text-xs sm:text-sm text-neutral-500 dark:text-neutral-400 py-3">
-              Nenhuma questão correlata encontrada nos filtros atuais do banco.
+            <p className="text-xs sm:text-sm text-[var(--text-muted)] py-3">
+              Nenhuma questão correlata encontrada no acervo atual.
             </p>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="divide-y divide-[var(--border-hairline)] rounded-xl border border-[var(--border-hairline)]">
               {relatedMatches.map((m) => {
                 const tag = ADAPTIVE_TAG_LABEL[m.adaptiveTag];
                 return (
@@ -478,23 +438,23 @@ export const ResolutionPanel: React.FC<ResolutionPanelProps> = ({
                     data-testid={`related-question-btn-${m.question.id}`}
                     disabled={!onNavigateToQuestion}
                     onClick={() => onNavigateToQuestion?.(m.question.id)}
-                    className="min-h-[58px] px-4 py-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-[#11161D] text-left hover:border-blue-500 dark:hover:border-blue-500 transition-colors flex items-center justify-between gap-3 disabled:opacity-60"
+                    className="w-full min-h-[54px] px-4 py-3 text-left hover:bg-[var(--bg-surface-alt)]/55 transition-colors flex items-center justify-between gap-3 disabled:opacity-60"
                   >
                     <div className="min-w-0 space-y-0.5">
                       <div className="flex flex-wrap items-center gap-2 text-xs">
-                        <span className="font-mono font-semibold text-neutral-900 dark:text-neutral-100">
+                        <span className="font-mono font-semibold text-[var(--text-primary)]">
                           {m.question.originalCode}
                         </span>
                         <span className={`text-[11px] font-medium ${tag.toneClass}`}>
                           · {tag.label}
                         </span>
                       </div>
-                      <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
+                      <p className="text-[11px] text-[var(--text-muted)] truncate">
                         {m.reason}
                       </p>
                     </div>
                     {onNavigateToQuestion && (
-                      <ArrowUpRight className="w-4 h-4 text-neutral-400 shrink-0" />
+                      <ArrowUpRight className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
                     )}
                   </button>
                 );

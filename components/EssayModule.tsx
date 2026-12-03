@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { MathText } from './MathText';
 import { PenCanvas } from './PenCanvas';
+import { Button, SegmentedTabs } from './ui';
 import type { EssayPrompt, EssaySubmission, ScratchpadDocument } from '@/lib/types';
 
 interface EssayModuleProps {
@@ -106,70 +107,56 @@ export const EssayModule: React.FC<EssayModuleProps> = ({
   return (
     <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
       {/* Proposal & Motivating Texts */}
-      <section className="xl:col-span-5 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#151B23] p-5 sm:p-6 space-y-4">
+      <section className="xl:col-span-5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-6 space-y-4">
         <div className="space-y-1">
-          <p className="text-xs font-medium text-blue-700 dark:text-blue-400">
-            Proposta de Redação {prompt?.isDemoFixture ? '· Fixture de Demonstração' : '· Oficial UFRR'}
+          <p className="text-xs font-medium text-[var(--accent-text)]">
+            Proposta de Redação · Oficial UFRR
           </p>
-          <h2 className="font-display text-lg font-semibold text-neutral-900 dark:text-neutral-100">
+          <h2 className="font-display text-lg font-semibold text-[var(--text-primary)]">
             {displayedThemeTitle}
           </h2>
         </div>
 
         {themes && themes.length > 1 && (
-          <div
-            role="tablist"
-            aria-label="Selecionar proposta de redação"
-            className="flex items-center gap-1.5 bg-neutral-100 dark:bg-[#10151C] p-1 rounded-xl"
-          >
-            {themes.map((t) => {
-              const selected = activeTheme?.id === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  disabled={readOnly}
-                  onClick={() => handleThemeSelect(t.id)}
-                  className={`flex-1 min-h-[38px] px-3 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
-                    selected
-                      ? 'bg-white dark:bg-[#1C232D] text-neutral-900 dark:text-neutral-100 shadow-sm'
-                      : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-200'
-                  }`}
-                >
-                  {t.label}
-                </button>
-              );
-            })}
-          </div>
+          <SegmentedTabs
+            value={activeTheme?.id ?? themes[0].id}
+            onChange={handleThemeSelect}
+            ariaLabel="Selecionar proposta de redação"
+            size="sm"
+            fullWidth
+            items={themes.map((t) => ({
+              value: t.id,
+              label: t.label,
+              disabled: readOnly,
+            }))}
+          />
         )}
 
-        <div className="text-sm text-neutral-700 dark:text-neutral-300 leading-relaxed">
+        <div className="text-sm text-[var(--text-secondary)] leading-relaxed">
           <MathText text={displayedInstructions} />
         </div>
 
         {prompt && (
-          <p className="text-xs font-mono tabular-nums text-neutral-500 dark:text-neutral-400">
+          <p className="text-xs font-mono tabular-nums text-[var(--text-muted)]">
             Extensão sugerida: {minLines} a {maxLines} linhas
           </p>
         )}
 
         {displayedTexts.length > 0 && (
-          <div className="space-y-3 pt-2 border-t border-neutral-100 dark:border-neutral-800">
+          <div className="space-y-3 pt-3 border-t border-[var(--border-hairline)]">
             {displayedTexts.map((st) => (
               <div
                 key={st.label}
-                className="rounded-xl bg-neutral-50 dark:bg-[#11161D] border border-neutral-200/80 dark:border-neutral-800 p-4 space-y-1.5"
+                className="rounded-xl bg-[var(--bg-surface-alt)]/60 border border-[var(--border-hairline)] p-4 space-y-1.5"
               >
-                <p className="text-xs font-semibold text-neutral-800 dark:text-neutral-200">
+                <p className="text-xs font-semibold text-[var(--text-primary)]">
                   {st.label}
                 </p>
-                <div className="text-sm text-neutral-700 dark:text-neutral-300 leading-relaxed">
+                <div className="text-sm text-[var(--text-secondary)] leading-relaxed">
                   <MathText text={st.content} />
                 </div>
                 {st.source && (
-                  <p className="text-[11px] text-neutral-500 dark:text-neutral-400 italic">
+                  <p className="text-[11px] text-[var(--text-muted)] italic">
                     {st.source}
                   </p>
                 )}
@@ -179,12 +166,12 @@ export const EssayModule: React.FC<EssayModuleProps> = ({
         )}
 
         {/* Future AI Estimation Slot — Explicitly non-official */}
-        <div className="rounded-xl border border-dashed border-neutral-300 dark:border-neutral-700 p-4 space-y-1.5">
-          <div className="flex items-center gap-2 text-xs font-semibold text-neutral-700 dark:text-neutral-200">
-            <Sparkles className="w-4 h-4 text-neutral-400" />
+        <div className="rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface-alt)]/30 p-4 space-y-1.5">
+          <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
+            <Sparkles className="w-4 h-4 text-[var(--text-muted)]" />
             <span>Avaliação assistida (módulo futuro)</span>
           </div>
-          <p className="text-xs text-neutral-500 dark:text-neutral-400 leading-relaxed">
+          <p className="text-xs text-[var(--text-muted)] leading-relaxed">
             {submission.aiEstimateSlot?.disclaimer ??
               'Nenhuma nota automática é gerada nesta etapa. A futura função de correção assistida por IA será claramente identificada como estimativa, separada da banca oficial da UFRR.'}
           </p>
@@ -193,76 +180,65 @@ export const EssayModule: React.FC<EssayModuleProps> = ({
 
       {/* Writing Workspace (Typed or Handwritten Lined Sheet) */}
       <section className="xl:col-span-7 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#151B23] p-3">
-          <div className="flex items-center gap-1 bg-neutral-100 dark:bg-[#10151C] p-1 rounded-xl">
-            <button
-              type="button"
-              disabled={readOnly}
-              onClick={() => handleModeSwitch('typed')}
-              className={`min-h-[40px] px-3.5 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors whitespace-nowrap ${
-                submission.mode === 'typed'
-                  ? 'bg-white dark:bg-[#1C232D] text-neutral-900 dark:text-neutral-100 shadow-sm'
-                  : 'text-neutral-600 dark:text-neutral-400'
-              }`}
-            >
-              <Keyboard className="w-4 h-4" />
-              Redação digitada
-            </button>
-            <button
-              type="button"
-              disabled={readOnly}
-              onClick={() => handleModeSwitch('handwritten')}
-              className={`min-h-[40px] px-3.5 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors whitespace-nowrap ${
-                submission.mode === 'handwritten'
-                  ? 'bg-white dark:bg-[#1C232D] text-neutral-900 dark:text-neutral-100 shadow-sm'
-                  : 'text-neutral-600 dark:text-neutral-400'
-              }`}
-            >
-              <PenTool className="w-4 h-4" />
-              Redação manuscrita (Caneta)
-            </button>
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3">
+          <SegmentedTabs<'typed' | 'handwritten'>
+            value={submission.mode}
+            onChange={handleModeSwitch}
+            roleMode="radiogroup"
+            ariaLabel="Modalidade da redação"
+            size="sm"
+            items={[
+              {
+                value: 'typed',
+                label: 'Redação digitada',
+                icon: <Keyboard className="w-3.5 h-3.5" />,
+                disabled: readOnly,
+              },
+              {
+                value: 'handwritten',
+                label: 'Redação manuscrita (Caneta)',
+                icon: <PenTool className="w-3.5 h-3.5" />,
+                disabled: readOnly,
+              },
+            ]}
+          />
 
           {submission.mode === 'typed' ? (
-            <div className="flex items-center gap-3 px-2 text-xs font-mono tabular-nums text-neutral-500 dark:text-neutral-400">
+            <div className="flex items-center gap-3 px-2 text-xs font-mono tabular-nums text-[var(--text-muted)]">
               <span>{wordCount} palavras</span>
               <span aria-hidden="true">·</span>
               <span>~{estimatedLines} linhas</span>
             </div>
           ) : (
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               {pageIds.map((pid, idx) => (
-                <button
+                <Button
                   key={pid}
-                  type="button"
+                  variant={activePageIndex === idx ? 'primary' : 'secondary'}
+                  size="sm"
                   onClick={() => setActivePageIndex(idx)}
-                  className={`min-h-[38px] px-3 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
-                    activePageIndex === idx
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300'
-                  }`}
                 >
                   Página {idx + 1}
-                </button>
+                </Button>
               ))}
               {!readOnly && pageIds.length < 4 && (
-                <button
-                  type="button"
+                <Button
+                  variant="outline"
+                  size="sm"
                   onClick={handleAddHandwrittenPage}
                   aria-label="Adicionar folha de redação"
-                  className="min-h-[38px] px-2.5 rounded-lg border border-neutral-200 dark:border-neutral-700 text-xs font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-800 flex items-center gap-1"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  Folha
-                </button>
+                  <span>Folha</span>
+                </Button>
               )}
             </div>
           )}
         </div>
 
         {submission.mode === 'typed' ? (
-          <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#151B23] p-5 sm:p-6">
-            <div className="flex items-center gap-2 text-xs text-neutral-500 dark:text-neutral-400 mb-3">
+          <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-6">
+            <div className="flex items-center gap-2 text-xs text-[var(--text-muted)] mb-3">
               <FileText className="w-4 h-4" />
               <span>Folha de Redação Digitada — salvamento automático</span>
             </div>
@@ -279,7 +255,7 @@ export const EssayModule: React.FC<EssayModuleProps> = ({
               rows={18}
               placeholder="Escreva sua redação aqui em norma-padrão da língua portuguesa..."
               aria-label="Texto da redação"
-              className="w-full rounded-xl border border-neutral-200 dark:border-neutral-800 bg-[#FFFEFB] dark:bg-[#10151C] p-4 text-[15px] leading-[1.85] text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-blue-600 resize-y"
+              className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)]/55 p-4 text-[15px] leading-[1.85] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] resize-y"
             />
           </div>
         ) : (

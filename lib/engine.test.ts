@@ -11,7 +11,11 @@ import {
   isAttemptExpired,
   scoreAttempt,
 } from './engine';
-import { computeDashboardMetrics } from './analytics';
+import { computeDashboardMetrics, computeFilteredMetrics, toLocalDateKey } from './analytics';
+import {
+  buildAdaptiveStudySummary,
+  evaluateDomainMasteryStatus,
+} from './adaptive-learning';
 import {
   applyOfficialAnswerKeysToData,
   materializeImportPackage,
@@ -509,4 +513,220 @@ test('filterQuestions spans all 450 UFRR questions (2022-2026) and filters by de
   assert.ok(byTopicAndSubtopic.length >= 1);
   assert.ok(byTopicAndSubtopic.some((q) => q.id === sampleWithSubtopic.id));
 });
+
+test('toLocalDateKey and evolutionByPeriod group records using local calendar dates consistently', () => {
+  const sampleDate = new Date(2026, 10, 14, 22, 45, 0); // 22:45 local time
+  const iso = sampleDate.toISOString();
+  const expectedKey = `2026-11-14`;
+  assert.equal(toLocalDateKey(iso), expectedKey);
+  assert.equal(toLocalDateKey('not-a-date-fallback'), 'not-a-date');
+
+  const q = UFRR_2026_QUESTIONS[0];
+  const metrics = computeDashboardMetrics(
+    [
+      {
+        id: 'loc-1',
+        questionId: q.id,
+        subject: q.classification.subject,
+        topic: q.classification.topic,
+        year: q.year,
+        examId: q.examId,
+        selectedLetter: 'A',
+        isCorrect: true,
+        wasAnnulled: false,
+        hasOfficialKey: true,
+        timeSpentMs: 12000,
+        answeredAt: iso,
+        source: 'bank',
+        isDemoFixture: false,
+      },
+    ],
+    [],
+    [q],
+    {}
+  );
+
+  assert.equal(metrics.evolutionByPeriod.length, 1);
+  assert.equal(metrics.evolutionByPeriod[0].dateKey, expectedKey);
+  assert.equal(metrics.evolutionByPeriod[0].label, '14/11');
+  assert.equal(metrics.evolutionByPeriod[0].accuracyPercent, 100);
+});
+
+test('filterQuestions supports universityId and trainingMode presets honestly', () => {
+  const q2026 = UFRR_2026_QUESTIONS[0];
+  const q2025 = OFFICIAL_UFRR_QUESTIONS.find((q) => q.year === 2025)!;
+  const subset = [q2026, q2025];
+
+  const wrongRecord: QuestionAnswerRecord = {
+    id: 'tm-1',
+    questionId: q2026.id,
+    subject: q2026.classification.subject,
+    topic: q2026.classification.topic,
+    year: q2026.year,
+    examId: q2026.examId,
+    selectedLetter: 'A',
+    isCorrect: false,
+    wasAnnulled: false,
+    hasOfficialKey: true,
+    timeSpentMs: 25000,
+    answeredAt: '2026-11-16T10:00:00.000Z',
+    source: 'bank',
+    isDemoFixture: false,
+  };
+
+  assert.equal(
+    filterQuestions(subset, { ...DEFAULT_FILTERS, universityId: 'UNEMAT' }, [], {}).length,
+    0
+  );
+  assert.equal(
+    filterQuestions(subset, { ...DEFAULT_FILTERS, universityId: 'UFRR', trainingMode: 'nucleo_ufrr' }, [], {}).length,
+    2
+  );
+  assert.deepEqual(
+    filterQuestions(subset, { ...DEFAULT_FILTERS, trainingMode: 'ineditas' }, [wrongRecord], {}).map((q) => q.id),
+    [q2025.id]
+  );
+  assert.deepEqual(
+    filterQuestions(subset, { ...DEFAULT_FILTERS, trainingMode: 'revisao_erros' }, [wrongRecord], {}).map((q) => q.id),
+    [q2026.id]
+  );
+});
+
+test('evaluateDomainMasteryStatus enforces sample guardrails and separates autonomous from consulted mastery', () => {
+  const makeRec = (
+    idx: number,
+    isCorrect: boolean,
+    resolutionConsulted = false
+  ): QuestionAnswerRecord => ({
+    id: `m-${idx}`,
+    questionId: `ufrr-2026-q1${idx}`,
+    subject: 'Química',
+    topic: 'Estequiometria',
+    year: 2026,
+    examId: 'ufrr-integral-2026',
+    selectedLetter: isCorrect ? 'C' : 'A',
+    isCorrect,
+    wasAnnulled: false,
+    hasOfficialKey: true,
+    resolutionConsulted,
+    timeSpentMs: 40000,
+    answeredAt: `2026-11-16T10:0${idx}:00.000Z`,
+    source: 'bank',
+    isDemoFixture: false,
+  });
+
+  // 0 graded -> nao_avaliado
+  assert.equal(evaluateDomainMasteryStatus({ scope: 'topic', graded: [] }).status, 'nao_avaliado');
+
+  // 1 right -> em_aprendizagem (NEVER dominado)
+  const oneRight = evaluateDomainMasteryStatus({
+    scope: 'topic',
+    graded: [makeRec(1, true, false)],
+  });
+  assert.equal(oneRight.status, 'em_aprendizagem');
+  assert.equal(oneRight.lowSample, true);
+
+  // 1 wrong -> topic gets lacuna_identificada (with lowSample: true), subject stays em_aprendizagem
+  const oneWrongTopic = evaluateDomainMasteryStatus({
+    scope: 'topic',
+    graded: [makeRec(1, false, false)],
+  });
+  assert.equal(oneWrongTopic.status, 'lacuna_identificada');
+  assert.equal(oneWrongTopic.lowSample, true);
+
+  const oneWrongSubject = evaluateDomainMasteryStatus({
+    scope: 'subject',
+    graded: [makeRec(1, false, false)],
+  });
+  assert.equal(oneWrongSubject.status, 'em_aprendizagem');
+  assert.equal(oneWrongSubject.lowSample, true);
+
+  // 3 consulted correct -> NEVER dominado
+  const consultedOnly = evaluateDomainMasteryStatus({
+    scope: 'topic',
+    graded: [makeRec(1, true, true), makeRec(2, true, true), makeRec(3, true, true)],
+  });
+  assert.notEqual(consultedOnly.status, 'dominado');
+
+  // 3 autonomous right -> dominado
+  const autonomousDominated = evaluateDomainMasteryStatus({
+    scope: 'topic',
+    graded: [makeRec(1, true, false), makeRec(2, true, false), makeRec(3, true, false)],
+  });
+  assert.equal(autonomousDominated.status, 'dominado');
+
+  // buildAdaptiveStudySummary exposes errorDiagnostics honestly without inventing causes
+  const adaptive = buildAdaptiveStudySummary(
+    OFFICIAL_UFRR_QUESTIONS.slice(0, 20),
+    [
+      { ...makeRec(1, false, false), errorCauseTag: 'erro_conta_algebrica' },
+      makeRec(2, false, false),
+    ],
+    {}
+  );
+  assert.equal(adaptive.errorDiagnostics.totalGradedErrors, 2);
+  assert.equal(adaptive.errorDiagnostics.classifiedCount, 1);
+  assert.equal(adaptive.errorDiagnostics.unclassifiedCount, 1);
+});
+
+test('computeFilteredMetrics filters by period and computes 7-state autonomyDistribution', () => {
+  const nowMs = Date.UTC(2026, 10, 20, 12, 0, 0);
+  const recentIso = new Date(nowMs - 2 * 86_400_000).toISOString();
+  const oldIso = new Date(nowMs - 45 * 86_400_000).toISOString();
+  const q1 = UFRR_2026_QUESTIONS[1];
+  const q2 = UFRR_2026_QUESTIONS[2];
+
+  const records: QuestionAnswerRecord[] = [
+    {
+      id: 'p-recent',
+      questionId: q1.id,
+      subject: q1.classification.subject,
+      topic: q1.classification.topic,
+      year: q1.year,
+      examId: q1.examId,
+      selectedLetter: 'A',
+      isCorrect: true,
+      wasAnnulled: false,
+      hasOfficialKey: true,
+      resolutionConsulted: false,
+      timeSpentMs: 20000,
+      answeredAt: recentIso,
+      source: 'bank',
+      isDemoFixture: false,
+    },
+    {
+      id: 'p-old',
+      questionId: q2.id,
+      subject: q2.classification.subject,
+      topic: q2.classification.topic,
+      year: q2.year,
+      examId: q2.examId,
+      selectedLetter: 'B',
+      isCorrect: false,
+      wasAnnulled: false,
+      hasOfficialKey: true,
+      resolutionConsulted: true,
+      timeSpentMs: 30000,
+      answeredAt: oldIso,
+      source: 'bank',
+      isDemoFixture: false,
+    },
+  ];
+
+  const m7d = computeFilteredMetrics(records, [], [q1, q2], {}, '7d', nowMs);
+  assert.equal(m7d.totalAnswerEvents, 1);
+  assert.equal(m7d.totalCorrect, 1);
+
+  const mAll = computeFilteredMetrics(records, [], [q1, q2], {}, 'all', nowMs);
+  assert.equal(mAll.totalAnswerEvents, 2);
+  const firstTry = mAll.autonomyDistribution.find(
+    (b) => b.bucket === 'acerto_autonomo_primeira'
+  );
+  const wrongWithRes = mAll.autonomyDistribution.find(
+    (b) => b.bucket === 'erro_mesmo_com_resolucao'
+  );
+  assert.equal(firstTry?.count, 1);
+  assert.equal(wrongWithRes?.count, 1);
+});
+
 

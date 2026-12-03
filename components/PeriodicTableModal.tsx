@@ -197,6 +197,15 @@ export const PeriodicTableModal: React.FC<PeriodicTableModalProps> = ({
     return set;
   }, [normalizedQuery]);
 
+  React.useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose, open]);
+
   if (!open) return null;
 
   return (
@@ -204,30 +213,35 @@ export const PeriodicTableModal: React.FC<PeriodicTableModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="Tabela Periódica dos Elementos (Referência UFRR)"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-3 sm:p-5"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs p-3 sm:p-5"
+      onClick={onClose}
     >
-      <div className="w-full max-w-6xl max-h-[92vh] flex flex-col rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#151B23] shadow-2xl overflow-hidden">
+      <div
+        style={{ boxShadow: 'var(--shadow-popover)' }}
+        className="w-full max-w-6xl max-h-[92vh] flex flex-col rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Header */}
-        <div className="px-5 py-3.5 border-b border-neutral-200 dark:border-neutral-800 flex flex-wrap items-center justify-between gap-3">
+        <div className="px-5 py-3.5 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-display text-base font-semibold text-neutral-900 dark:text-neutral-50">
+            <h2 className="font-display text-base font-semibold text-[var(--text-primary)]">
               Tabela Periódica dos Elementos — Folha Oficial UFRR
             </h2>
-            <p className="text-xs text-neutral-500 dark:text-neutral-400">
+            <p className="text-xs text-[var(--text-muted)]">
               Massas atômicas e números atômicos conforme contracapa do caderno de prova UFRR.
             </p>
           </div>
 
           <div className="flex items-center gap-2">
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Buscar símbolo, nome ou Z..."
                 aria-label="Buscar elemento na tabela periódica"
-                className="min-h-[38px] pl-8 pr-3 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-[#10151C] text-xs text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className="min-h-[38px] pl-8 pr-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
               />
             </div>
 
@@ -235,7 +249,7 @@ export const PeriodicTableModal: React.FC<PeriodicTableModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Fechar tabela periódica"
-              className="min-h-[38px] min-w-[38px] rounded-xl border border-neutral-200 dark:border-neutral-700 flex items-center justify-center text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              className="min-h-[38px] min-w-[38px] rounded-xl border border-[var(--border-hairline)] flex items-center justify-center text-[var(--text-secondary)] hover:bg-[var(--bg-surface-alt)]"
             >
               <X className="w-4 h-4" />
             </button>
@@ -243,16 +257,16 @@ export const PeriodicTableModal: React.FC<PeriodicTableModalProps> = ({
         </div>
 
         {/* Selected Element Inspector */}
-        <div className="px-5 py-2.5 bg-neutral-50/80 dark:bg-[#10151C] border-b border-neutral-200 dark:border-neutral-800 flex flex-wrap items-center justify-between gap-4 text-xs">
+        <div className="px-5 py-2.5 bg-[var(--bg-surface-alt)] border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-4 text-xs">
           <div className="flex items-center gap-3">
-            <span className="font-mono font-bold text-sm px-2.5 py-1 rounded-lg bg-blue-600 text-white">
+            <span className="font-mono font-bold text-sm px-2.5 py-1 rounded-lg bg-[var(--accent)] text-white">
               {selected.z} · {selected.symbol}
             </span>
-            <span className="font-semibold capitalize text-neutral-900 dark:text-neutral-100 text-sm">
+            <span className="font-semibold capitalize text-[var(--text-primary)] text-sm">
               {selected.name}
             </span>
           </div>
-          <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums text-neutral-600 dark:text-neutral-300">
+          <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums text-[var(--text-secondary)]">
             <span>Número atômico (Z): {selected.z}</span>
             <span>Massa atômica: {selected.mass}</span>
             <span>Grupo: {selected.row >= 8 ? '3 (série f)' : selected.group}</span>

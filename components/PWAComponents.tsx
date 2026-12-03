@@ -228,9 +228,9 @@ export const OfflineIndicator: React.FC = () => {
   return (
     <div
       role="status"
-      className="fixed bottom-20 md:bottom-5 left-4 z-50 flex items-center gap-2 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/90 px-3.5 py-2 text-xs font-medium text-amber-900 dark:text-amber-100 shadow-sm"
+      className="fixed bottom-20 md:bottom-5 left-4 z-50 flex items-center gap-2 rounded-xl border border-[var(--warning)]/40 bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] shadow-md"
     >
-      <WifiOff className="w-4 h-4 shrink-0" />
+      <WifiOff className="w-4 h-4 text-[var(--warning)] shrink-0" />
       <span>Modo offline — conteúdos salvos disponíveis localmente.</span>
     </div>
   );
@@ -251,9 +251,9 @@ export const PWAInstallButton: React.FC = () => {
         onClick={() => void promptInstall()}
         title="Instalar UFRR Study como aplicativo independente"
         aria-label="Instalar aplicativo"
-        className="min-h-[38px] sm:min-h-[40px] px-2.5 sm:px-3 rounded-xl text-xs font-medium border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#151B23] text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 active:scale-[0.98] transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0"
+        className="min-h-[36px] px-2.5 sm:px-3 rounded-lg text-xs font-medium border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-alt)] active:scale-[0.98] transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
       >
-        <Download className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+        <Download className="w-3.5 h-3.5 text-[var(--accent-text)] shrink-0" />
         <span className="hidden sm:inline">Instalar aplicativo</span>
       </button>
     );
@@ -268,29 +268,32 @@ export const PWAInstallButton: React.FC = () => {
           onClick={() => setShowIOSGuide(true)}
           title="Instalar aplicativo na Tela de Início"
           aria-label="Instalar aplicativo"
-          className="min-h-[38px] sm:min-h-[40px] px-2.5 sm:px-3 rounded-xl text-xs font-medium border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#151B23] text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 active:scale-[0.98] transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0"
+          className="min-h-[36px] px-2.5 sm:px-3 rounded-lg text-xs font-medium border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-alt)] active:scale-[0.98] transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
         >
-          <Download className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+          <Download className="w-3.5 h-3.5 text-[var(--accent-text)] shrink-0" />
           <span className="hidden sm:inline">Instalar aplicativo</span>
         </button>
 
         {showIOSGuide && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-            <div className="w-full max-w-sm rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#151B23] p-6 shadow-xl">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs p-4">
+            <div
+              style={{ boxShadow: 'var(--shadow-popover)' }}
+              className="w-full max-w-sm rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-6"
+            >
               <div className="flex items-center justify-between">
-                <h3 className="font-display text-base font-semibold text-neutral-900 dark:text-neutral-100">
+                <h3 className="font-display text-base font-semibold text-[var(--text-primary)]">
                   Instalar UFRR Study
                 </h3>
                 <button
                   type="button"
                   onClick={() => setShowIOSGuide(false)}
                   aria-label="Fechar instruções de instalação"
-                  className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                  className="min-h-[36px] min-w-[36px] rounded-lg flex items-center justify-center text-[var(--text-muted)] hover:bg-[var(--bg-surface-alt)] hover:text-[var(--text-primary)]"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
-              <p className="mt-3 text-sm text-neutral-600 dark:text-neutral-300 leading-relaxed">
+              <p className="mt-3 text-sm text-[var(--text-secondary)] leading-relaxed">
                 1. Toque no botão Compartilhar na barra do navegador.
                 <br />
                 2. Selecione <strong>Adicionar à Tela de Início</strong> para estudar em modo aplicativo independente e offline.
@@ -396,10 +399,10 @@ export const FullscreenToggleButton: React.FC = () => {
         aria-pressed={isFullscreen}
         aria-label={label}
         title={label}
-        className={`min-h-[38px] sm:min-h-[40px] px-2.5 sm:px-3 rounded-xl text-xs font-medium border active:scale-[0.97] transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+        className={`min-h-[36px] px-2.5 sm:px-3 rounded-lg text-xs font-medium border active:scale-[0.98] transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
           isFullscreen
-            ? 'border-blue-600 bg-blue-600 text-white hover:bg-blue-700'
-            : 'border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#151B23] text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800'
+            ? 'border-[var(--accent)] bg-[var(--accent)] text-white hover:bg-[var(--accent-hover)]'
+            : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-alt)]'
         }`}
       >
         {isFullscreen ? (
@@ -415,24 +418,25 @@ export const FullscreenToggleButton: React.FC = () => {
           role="dialog"
           aria-label="Orientação para modo aplicativo sem barra de endereço"
           data-testid="fullscreen-fallback-notice"
-          className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#151B23] p-4 shadow-xl z-50 space-y-3"
+          style={{ boxShadow: 'var(--shadow-popover)' }}
+          className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-4 z-50 space-y-3"
         >
           <div className="flex items-start justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-semibold text-neutral-900 dark:text-neutral-100">
-              <Smartphone className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+            <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
+              <Smartphone className="w-4 h-4 text-[var(--accent-text)] shrink-0" />
               <span>Estudo sem barra de endereço (PWA)</span>
             </div>
             <button
               type="button"
               onClick={() => setFallbackMessage(null)}
               aria-label="Fechar orientação de tela cheia"
-              className="min-h-[32px] min-w-[32px] rounded-lg flex items-center justify-center text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              className="min-h-[30px] min-w-[30px] rounded-lg flex items-center justify-center text-[var(--text-muted)] hover:bg-[var(--bg-surface-alt)] hover:text-[var(--text-primary)]"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
 
-          <p className="text-xs text-neutral-600 dark:text-neutral-300 leading-relaxed">
+          <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
             {fallbackMessage}
           </p>
 
@@ -443,14 +447,14 @@ export const FullscreenToggleButton: React.FC = () => {
                 const ok = await promptInstall();
                 if (ok) setFallbackMessage(null);
               }}
-              className="w-full min-h-[40px] px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium flex items-center justify-center gap-2"
+              className="w-full min-h-[40px] px-3 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-medium flex items-center justify-center gap-2"
             >
               <Download className="w-3.5 h-3.5" />
               Instalar aplicativo agora
             </button>
           ) : !isStandalone ? (
-            <div className="rounded-xl bg-neutral-50 dark:bg-[#11161D] border border-neutral-200/80 dark:border-neutral-800 p-3 text-[11px] text-neutral-600 dark:text-neutral-300 space-y-1 leading-relaxed">
-              <p className="font-semibold text-neutral-800 dark:text-neutral-100">
+            <div className="rounded-xl bg-[var(--bg-surface-alt)] border border-[var(--border-hairline)] p-3 text-[11px] text-[var(--text-secondary)] space-y-1 leading-relaxed">
+              <p className="font-semibold text-[var(--text-primary)]">
                 {isIOS
                   ? 'No Safari (iPad / iPhone):'
                   : isAndroid

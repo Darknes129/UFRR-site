@@ -15,6 +15,14 @@ export type SubjectName =
   | 'Geografia'
   | 'Língua Estrangeira';
 
+export type UniversityId = 'UFRR' | 'UNEMAT' | 'UEMA';
+
+export type HistoricalTier =
+  | 'nucleo_obrigatorio'
+  | 'complementar'
+  | 'treinamento_direcionado'
+  | 'acervo_historico';
+
 export type ExamModality =
   | 'Prova Integral'
   | 'PSS 1'
@@ -25,6 +33,51 @@ export type ExamModality =
 export type ExamImportStatus = 'awaiting_import' | 'validated' | 'demo_fixture';
 
 export type DifficultyLevel = 'Fácil' | 'Média' | 'Difícil' | 'Não classificada';
+
+export type PedagogicalDifficultyLevel =
+  | 'Muito fácil'
+  | 'Fácil'
+  | 'Média'
+  | 'Difícil'
+  | 'Muito difícil'
+  | 'Não classificada';
+
+export type DomainMasteryStatus =
+  | 'nao_avaliado'
+  | 'lacuna_identificada'
+  | 'em_aprendizagem'
+  | 'em_consolidacao'
+  | 'dominado'
+  | 'necessita_revisao';
+
+export type ErrorCauseTag =
+  | 'nao_classificado'
+  | 'lacuna_conceitual'
+  | 'erro_interpretacao'
+  | 'erro_conta_algebrica'
+  | 'troca_sinal_unidade'
+  | 'formula_inadequada'
+  | 'pegadinha_distrator'
+  | 'falta_tempo'
+  | 'leitura_apressada';
+
+export type AutonomyBucket =
+  | 'acerto_autonomo_primeira'
+  | 'acerto_apos_revisao'
+  | 'acerto_com_resolucao'
+  | 'erro_autonomo'
+  | 'erro_mesmo_com_resolucao'
+  | 'pendente_gabarito'
+  | 'nao_respondida';
+
+export type AnalyticsPeriodFilter = '7d' | '30d' | '90d' | 'all';
+
+export type BankTrainingMode =
+  | 'todas'
+  | 'nucleo_ufrr'
+  | 'dificuldades'
+  | 'ineditas'
+  | 'revisao_erros';
 
 export interface SourceProvenance {
   institution: string; // e.g., 'UFRR / CPV' or 'Fixture de Demonstração'
@@ -80,8 +133,10 @@ export interface AnswerKeyEntry {
 export interface Question {
   id: string;
   examId: string;
+  universityId?: UniversityId;
+  historicalTier?: HistoricalTier;
   originalNumber: number;
-  originalCode: string; // e.g. "UFRR 2026 · Q01" or "DEMO · Q01"
+  originalCode: string; // e.g. "UFRR 2026 · Q01"
   foreignLanguage?: ForeignLanguageOption;
   year: number;
   edition: string;
@@ -90,6 +145,7 @@ export interface Question {
   classification: TopicClassification;
   classificationConfidence?: 'alta' | 'media' | 'revisar';
   difficulty: DifficultyLevel;
+  pedagogicalDifficulty?: PedagogicalDifficultyLevel;
   sharedTextIds: string[];
   stem: string; // Enunciado (supports KaTeX $...$ / $$...$$, **bold**, __underline__)
   tableHtml?: string; // Structured native table data if present
@@ -141,14 +197,20 @@ export interface EssayPrompt {
 
 export interface ExamEdition {
   id: string;
+  universityId?: UniversityId;
+  bankName?: string;
   name: string;
   shortName: string;
   year: number;
+  applicationYear?: number;
+  semester?: string;
+  examFormatVersion?: string;
+  historicalTier?: HistoricalTier;
   edition: string;
   modality: ExamModality;
   totalQuestions: number;
   officialDurationSeconds: number; // e.g., 18000 (5 hours)
-  alternativesPerQuestion: 5;
+  alternativesPerQuestion: number;
   subjectBreakdown: SubjectRule[];
   hasEssay: boolean;
   essayPrompt?: EssayPrompt;
@@ -222,6 +284,7 @@ export interface AttemptScoreSummary {
 export interface QuestionAnswerRecord {
   id: string;
   questionId: string;
+  universityId?: UniversityId;
   subject: SubjectName;
   topic: string;
   subtopic?: string;
@@ -240,6 +303,8 @@ export interface QuestionAnswerRecord {
   missingConcept?: string;
   questionType?: string;
   resolutionConsulted?: boolean;
+  errorCauseTag?: ErrorCauseTag;
+  autonomyBucket?: AutonomyBucket;
   timeSpentMs: number;
   answeredAt: string;
   source: 'bank' | 'simulado';
@@ -335,6 +400,8 @@ export interface StudyNotebook {
 }
 
 export interface QuestionFilters {
+  universityId?: UniversityId | 'Todas';
+  trainingMode?: BankTrainingMode;
   subject: SubjectName | 'Todas';
   foreignLanguage?: ForeignLanguageOption | 'Todas';
   topic: string | 'Todos';

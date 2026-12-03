@@ -16,6 +16,7 @@ import {
   OFFICIAL_UFRR_SHARED_TEXTS,
 } from './data';
 import { hasQuestionAnswerKey } from './engine';
+import { resolveExamHistoricalTier } from './university-config';
 
 interface UFRRStudyDB extends DBSchema {
   exams: {
@@ -332,9 +333,19 @@ export async function loadAllStudyData(): Promise<{
   return {
     exams: exams
       .filter((e) => !e.isDemoFixture && !e.id.startsWith('demo-'))
+      .map((e) => ({
+        ...e,
+        universityId: e.universityId ?? 'UFRR',
+        historicalTier: e.historicalTier ?? resolveExamHistoricalTier(e.year),
+      }))
       .sort((a, b) => b.year - a.year || a.name.localeCompare(b.name)),
     questions: questions
       .filter((q) => !q.provenance.isDemoFixture && !q.id.startsWith('demo-'))
+      .map((q) => ({
+        ...q,
+        universityId: q.universityId ?? 'UFRR',
+        historicalTier: q.historicalTier ?? resolveExamHistoricalTier(q.year),
+      }))
       .sort((a, b) => b.year - a.year || a.originalNumber - b.originalNumber),
     sharedTexts: sharedTexts.filter(
       (st) => !st.isDemoFixture && !st.id.startsWith('demo-')

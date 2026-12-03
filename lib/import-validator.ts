@@ -12,6 +12,7 @@ import type {
   ValidationReport,
 } from './types';
 import { evaluateAnswer, getQuestionsForAttempt, hasQuestionAnswerKey, scoreAttempt } from './engine';
+import { resolveExamHistoricalTier } from './university-config';
 
 const VALID_LETTERS_5: AlternativeLetter[] = ['A', 'B', 'C', 'D', 'E'];
 const VALID_LETTERS_6: AlternativeLetter[] = ['A', 'B', 'C', 'D', 'E', 'F'];
@@ -307,6 +308,8 @@ export function materializeImportPackage(pkg: ImportPackageSchema): {
       return {
         id: qId,
         examId: pkg.exam.id,
+        universityId: 'UFRR',
+        historicalTier: resolveExamHistoricalTier(pkg.exam.year),
         originalNumber: iq.originalNumber,
         originalCode:
           iq.originalCode ??
@@ -358,6 +361,8 @@ export function materializeImportPackage(pkg: ImportPackageSchema): {
 
   const exam: ExamEdition = {
     id: pkg.exam.id,
+    universityId: 'UFRR',
+    historicalTier: resolveExamHistoricalTier(pkg.exam.year),
     name: pkg.exam.name,
     shortName: pkg.exam.shortName ?? pkg.exam.name,
     year: pkg.exam.year,
